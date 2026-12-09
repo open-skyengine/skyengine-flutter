@@ -14,6 +14,7 @@ import android.content.pm.PackageManager
 import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.provider.OpenableColumns
 import android.provider.Settings
 import android.os.VibrationEffect
@@ -22,6 +23,7 @@ import android.os.VibratorManager
 import android.util.Log
 import android.view.KeyEvent
 import android.view.OrientationEventListener
+import android.view.View
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -72,6 +74,19 @@ class MainActivity : FlutterActivity() {
                 )
             }
         }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        disableFlutterViewFocusHighlight()
+    }
+
+    // FlutterView is focusable so the IME can interact with it. On keypad devices
+    // the system therefore draws its default focus highlight around the whole
+    // Flutter view, which shows up as a green frame around the app content.
+    private fun disableFlutterViewFocusHighlight() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        findViewById<View>(FlutterActivity.FLUTTER_VIEW_ID)?.setDefaultFocusHighlightEnabled(false)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
