@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../l10n/l10n.dart';
 
@@ -73,10 +73,14 @@ class _ChangelogPageState extends State<ChangelogPage> {
               ),
             );
           }
-          return Markdown(
-            data: snapshot.data ?? '',
-            selectable: true,
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+          // flutter_markdown_plus still uses the legacy Material theme.
+          // ignore: deprecated_member_use
+          return MaterialUiCompatibilityBridge(
+            child: Markdown(
+              data: snapshot.data ?? '',
+              selectable: true,
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+            ),
           );
         },
       ),

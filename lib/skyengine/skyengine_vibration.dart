@@ -3,10 +3,9 @@ typedef SkyEngineCancelVibration = Future<void> Function();
 
 class SkyEngineVibrationController {
   const SkyEngineVibrationController({
-    required SkyEngineVibrate vibrate,
-    required SkyEngineCancelVibration cancel,
-  }) : _vibrate = vibrate,
-       _cancel = cancel;
+    required this._vibrate,
+    required this._cancel,
+  });
 
   final SkyEngineVibrate _vibrate;
   final SkyEngineCancelVibration _cancel;

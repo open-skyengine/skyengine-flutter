@@ -35,11 +35,7 @@ class LocalMrpRecord {
 }
 
 class LocalMrpDatabase {
-  LocalMrpDatabase({
-    DatabaseFactory? databaseFactory,
-    Future<String> Function()? databasePathProvider,
-  }) : _databaseFactory = databaseFactory,
-       _databasePathProvider = databasePathProvider;
+  LocalMrpDatabase({this._databaseFactory, this._databasePathProvider});
 
   final DatabaseFactory? _databaseFactory;
   final Future<String> Function()? _databasePathProvider;

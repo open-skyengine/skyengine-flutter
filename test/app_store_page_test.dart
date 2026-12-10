@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:skyengine/pages/app_store_page.dart';
 import 'package:skyengine/services/app_store_api.dart';
 import 'package:skyengine/services/search_history.dart';

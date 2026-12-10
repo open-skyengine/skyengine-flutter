@@ -10,11 +10,7 @@ const String _databaseFileName = 'app_store_search.db';
 
 /// Persistent search terms for the app store, newest first.
 class SearchHistoryService {
-  SearchHistoryService({
-    DatabaseFactory? databaseFactory,
-    Future<String> Function()? databasePathProvider,
-  }) : _databaseFactory = databaseFactory,
-       _databasePathProvider = databasePathProvider;
+  SearchHistoryService({this._databaseFactory, this._databasePathProvider});
 
   final DatabaseFactory? _databaseFactory;
   final Future<String> Function()? _databasePathProvider;

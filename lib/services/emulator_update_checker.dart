@@ -7,18 +7,18 @@ import 'app_store_api.dart';
 typedef EmulatorVersionCodeProvider = Future<int?> Function();
 typedef EmulatorArchitectureProvider = String Function();
 typedef EmulatorPlatformSupportProvider = bool Function();
-typedef EmulatorUpdateProvider =
-    Future<AppStoreEmulatorUpdate> Function({
-      required int? versionCode,
-      required String architecture,
-    });
-typedef EmulatorUpdateCleanup =
-    Future<void> Function({
-      required Directory destinationDir,
-      required int installedVersionCode,
-    });
-typedef EmulatorUpdateCleanupErrorHandler =
-    void Function(Object error, StackTrace stackTrace);
+typedef EmulatorUpdateProvider = Future<AppStoreEmulatorUpdate> Function({
+  required int? versionCode,
+  required String architecture,
+});
+typedef EmulatorUpdateCleanup = Future<void> Function({
+  required Directory destinationDir,
+  required int installedVersionCode,
+});
+typedef EmulatorUpdateCleanupErrorHandler = void Function(
+  Object error,
+  StackTrace stackTrace,
+);
 
 enum EmulatorUpdateCheckStatus { unsupported, upToDate, updateAvailable }
 
@@ -48,18 +48,13 @@ class EmulatorUpdateChecker {
   final EmulatorUpdateCleanupErrorHandler? _onCleanupError;
 
   const EmulatorUpdateChecker({
-    required EmulatorPlatformSupportProvider platformSupported,
-    required EmulatorVersionCodeProvider versionCodeProvider,
-    required EmulatorArchitectureProvider architectureProvider,
-    required EmulatorUpdateProvider updateProvider,
-    required EmulatorUpdateCleanup cleanup,
-    EmulatorUpdateCleanupErrorHandler? onCleanupError,
-  }) : _platformSupported = platformSupported,
-       _versionCodeProvider = versionCodeProvider,
-       _architectureProvider = architectureProvider,
-       _updateProvider = updateProvider,
-       _cleanup = cleanup,
-       _onCleanupError = onCleanupError;
+    required this._platformSupported,
+    required this._versionCodeProvider,
+    required this._architectureProvider,
+    required this._updateProvider,
+    required this._cleanup,
+    this._onCleanupError,
+  });
 
   factory EmulatorUpdateChecker.android({
     required AppStoreClient appStoreClient,

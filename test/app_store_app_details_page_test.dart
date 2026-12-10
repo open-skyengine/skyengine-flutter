@@ -1,7 +1,7 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:skyengine/l10n/app_localizations.dart';
 import 'package:skyengine/pages/app_store_app_details_page.dart';
 import 'package:skyengine/services/app_store_api.dart';
