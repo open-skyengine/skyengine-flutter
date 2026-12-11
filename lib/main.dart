@@ -118,13 +118,11 @@ Future<Directory> _getWorkingDirectory() async {
 }
 
 Future<PickedMrpFile?> _pickMrpFile() async {
-  final result = await FilePicker.pickFiles(
-    type: FileType.any,
-    lockParentWindow: Platform.isWindows,
+  final pickedFile = await FilePicker.pickFile(
+    windowsOptions: const WindowsOptions(lockParentWindow: true),
   );
-  if (result == null || result.files.isEmpty) return null;
+  if (pickedFile == null) return null;
 
-  final pickedFile = result.files.first;
   final path = pickedFile.path;
   if (path == null) return null;
 

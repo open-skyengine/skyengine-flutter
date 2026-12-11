@@ -79,6 +79,15 @@ jobs:
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi
 
+      - name: Set up Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Configure Flutter JDK
+        run: flutter config --jdk-dir="$JAVA_HOME"
+
       - name: Install dependencies
         run: flutter pub get
 
@@ -195,6 +204,15 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Configure Flutter JDK
+        run: flutter config --jdk-dir="$JAVA_HOME"
 
       - name: Install dependencies
         run: flutter pub get

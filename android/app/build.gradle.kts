@@ -102,7 +102,7 @@ android {
     }
 
     sourceSets {
-        getByName("main").assets.srcDir(mythroadSystemAssetsDir)
+        getByName("main").assets.srcDir(mythroadSystemAssetsDir.get().asFile)
     }
 }
 
@@ -112,10 +112,9 @@ kotlin {
     }
 }
 
-tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }
-    .configureEach {
-        dependsOn(packageMythroadSystem)
-    }
+tasks.named("preBuild") {
+    dependsOn(packageMythroadSystem)
+}
 
 flutter {
     source = "../.."
