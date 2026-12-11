@@ -8,6 +8,7 @@
     <string name="download_failed_http">Download failed (HTTP %1$d)</string>
     <string name="update_package_incomplete">The downloaded update package is incomplete</string>
     <string name="update_package_checksum_failed">Update package verification failed</string>
+    <string name="update_package_signature_failed">APK is not a signed update for the installed app</string>
     <string name="update_package_replace_failed">Unable to replace the old update package</string>
     <string name="update_package_save_failed">Unable to save the update package</string>
     <string name="download_redirect_invalid">Invalid download redirect (HTTP %1$d)</string>

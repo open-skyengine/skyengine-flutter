@@ -11,7 +11,9 @@ import '../platform/android_app_update.dart';
 import '../platform/android_mythroad_assets.dart';
 import '../platform/android_mrp_open.dart';
 import '../services/app_store_api.dart';
+import '../services/emulator_settings.dart';
 import '../services/emulator_update_checker.dart';
+import '../services/github_app_update.dart';
 import '../services/local_mrp_database.dart';
 import '../services/local_mrp_files.dart';
 import '../services/theme_settings.dart';
@@ -30,20 +32,18 @@ typedef DocumentsDirectoryProvider = Future<Directory> Function();
 typedef MrpFilePicker = Future<PickedMrpFile?> Function();
 typedef InitialMrpProvider = Future<MrpOpenRequest?> Function();
 typedef OpenMrpStreamProvider = Stream<MrpOpenRequest> Function();
-typedef AppStoreBuilder =
-    Widget Function(
-      String? mrpDir,
-      AppStoreRunMrp onRunMrp,
-      Future<void> Function(String path) onDownloaded,
-    );
-typedef MrpPlayerBuilder =
-    Widget Function(
-      MrpOpenRequest request,
-      String? dnsMap,
-      KeypadMode initialKeypadMode,
-      ValueChanged<String> onResolutionChanged,
-      ValueChanged<KeypadMode> onKeypadModeChanged,
-    );
+typedef AppStoreBuilder = Widget Function(
+  String? mrpDir,
+  AppStoreRunMrp onRunMrp,
+  Future<void> Function(String path) onDownloaded,
+);
+typedef MrpPlayerBuilder = Widget Function(
+  MrpOpenRequest request,
+  String? dnsMap,
+  KeypadMode initialKeypadMode,
+  ValueChanged<String> onResolutionChanged,
+  ValueChanged<KeypadMode> onKeypadModeChanged,
+);
 
 Directory mrpDirectoryForWorkDir(Directory workDir) {
   return Directory('${workDir.path}${Platform.pathSeparator}mythroad');
@@ -125,7 +125,7 @@ class _HomePageState extends State<HomePage> {
     _mrpDatabase = widget.localMrpDatabase ?? LocalMrpDatabase();
     _themeSettings = widget.themeSettings ?? ThemeSettings.instance;
     _emulatorUpdateChecker = EmulatorUpdateChecker.android(
-      appStoreClient: _appStoreClient,
+      cleanup: _appStoreClient.cleanupInstalledEmulatorUpdates,
       androidAppUpdate: _androidAppUpdate,
     );
     _themeSettings.addListener(_onThemeSettingsChanged);
@@ -322,16 +322,22 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _checkAppUpdate({bool showResult = false}) async {
-    if (_checkingUpdate || (!showResult && _updatePromptShown)) {
+    if (_checkingUpdate ||
+        _downloadingUpdate ||
+        (!showResult && _updatePromptShown)) {
       return;
     }
     setState(() => _checkingUpdate = true);
     _checkingUpdateNotifier.value = true;
     try {
+      final settings = EmulatorSettings.instance;
+      if (Platform.isAndroid) await settings.ensureLoaded();
+      final channel = settings.updateChannel;
       final result = await _emulatorUpdateChecker.check(
+        channel: channel,
         workingDirectory: _workDir,
       );
-      if (!mounted) {
+      if (!mounted || settings.updateChannel != channel) {
         return;
       }
       if (result.status == EmulatorUpdateCheckStatus.unsupported) {
@@ -373,40 +379,31 @@ class _HomePageState extends State<HomePage> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  Future<void> _showAppUpdateDialog(AppStoreEmulatorVersion version) async {
-    final forceUpdate = version.forceUpdate;
+  Future<void> _showAppUpdateDialog(GitHubAppUpdate version) async {
     final shouldDownload = await showDialog<bool>(
       context: context,
-      barrierDismissible: !forceUpdate,
-      builder: (context) {
-        final title = version.version.isEmpty
-            ? context.l10n.newVersionAvailable
-            : context.l10n.newVersionAvailableWithVersion(version.version);
-        return PopScope(
-          canPop: !forceUpdate,
-          child: AlertDialog(
-            title: Text(title),
-            content: SingleChildScrollView(
-              child: Text(
-                version.changelog.isEmpty
-                    ? context.l10n.updateDownloadPrompt
-                    : version.changelog,
-              ),
-            ),
-            actions: [
-              if (!forceUpdate)
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(false),
-                  child: Text(context.l10n.updateLater),
-                ),
-              FilledButton(
-                onPressed: () => Navigator.of(context).pop(true),
-                child: Text(context.l10n.update),
-              ),
-            ],
+      builder: (context) => AlertDialog(
+        title: Text(
+          context.l10n.newVersionAvailableWithVersion(version.version),
+        ),
+        content: SingleChildScrollView(
+          child: Text(
+            version.changelog.isEmpty
+                ? context.l10n.updateDownloadPrompt
+                : version.changelog,
           ),
-        );
-      },
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(context.l10n.updateLater),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(context.l10n.update),
+          ),
+        ],
+      ),
     );
 
     if (shouldDownload == true) {
@@ -414,9 +411,7 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  Future<void> _downloadAndInstallUpdate(
-    AppStoreEmulatorVersion version,
-  ) async {
+  Future<void> _downloadAndInstallUpdate(GitHubAppUpdate version) async {
     final workDir = _workDir;
     if (workDir == null || _downloadingUpdate) {
       return;
@@ -437,35 +432,29 @@ class _HomePageState extends State<HomePage> {
       final updatesDir = Directory(
         '${workDir.path}${Platform.pathSeparator}updates',
       );
-      final downloadRequest = await _appStoreClient
-          .prepareEmulatorVersionDownload(
-            version: version,
-            destinationDir: updatesDir,
-          );
-      if (!downloadRequest.alreadyDownloaded) {
+      final target = version.targetIn(updatesDir);
+      final alreadyDownloaded = await version.isCached(target);
+      if (!alreadyDownloaded) {
         backgroundDownloadStarted = true;
       }
-      if (canShowDownloadNotification && !downloadRequest.alreadyDownloaded) {
+      if (canShowDownloadNotification && !alreadyDownloaded) {
         await _androidAppUpdate.showDownloadProgress(
           downloadedBytes: 0,
-          totalBytes: downloadRequest.expectedSize,
+          totalBytes: version.size,
         );
       }
-      final apkPath = downloadRequest.alreadyDownloaded
-          ? downloadRequest.target.path
+      final apkPath = alreadyDownloaded
+          ? target.path
           : await _androidAppUpdate.downloadUpdateInBackground(
               AndroidUpdateDownloadRequest(
-                uri: downloadRequest.uri,
-                destinationPath: downloadRequest.target.path,
-                headers: downloadRequest.headers,
-                expectedSize: downloadRequest.expectedSize,
-                checksum: downloadRequest.checksum,
+                urls: version.urls,
+                destinationPath: target.path,
+                expectedSize: version.size,
+                checksum: 'sha256:${version.sha256}',
               ),
             );
-      if (downloadRequest.alreadyDownloaded) {
-        if (canShowDownloadNotification) {
-          await _androidAppUpdate.cancelDownloadNotification();
-        }
+      if (alreadyDownloaded && canShowDownloadNotification) {
+        await _androidAppUpdate.cancelDownloadNotification();
       }
       try {
         final installerOpened = await _androidAppUpdate.installApk(apkPath);
@@ -487,9 +476,8 @@ class _HomePageState extends State<HomePage> {
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(context.l10n.installerOpened)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(context.l10n.installerOpened)));
     } catch (e) {
       if (canShowDownloadNotification && !backgroundDownloadStarted) {
         await _androidAppUpdate.showDownloadFailed(updateFailedMessage);
@@ -497,12 +485,8 @@ class _HomePageState extends State<HomePage> {
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(updateFailedMessage)));
-      if (version.forceUpdate) {
-        unawaited(_showAppUpdateDialog(version));
-      }
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(updateFailedMessage)));
     } finally {
       if (downloadStarted && mounted) {
         setState(() => _downloadingUpdate = false);
@@ -693,9 +677,8 @@ class _HomePageState extends State<HomePage> {
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(context.l10n.deleteFailed)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(context.l10n.deleteFailed)));
     }
   }
 

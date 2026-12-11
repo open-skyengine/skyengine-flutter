@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/l10n.dart';
 import '../services/emulator_settings.dart';
+import '../services/github_app_update.dart';
 
 class EmulatorSettingsPage extends StatefulWidget {
   const EmulatorSettingsPage({super.key});
@@ -69,6 +71,31 @@ class _EmulatorSettingsPageState extends State<EmulatorSettingsPage> {
                     },
                   ),
                 ),
+                if (Platform.isAndroid)
+                  ListTile(
+                    leading: const Icon(Icons.system_update_alt),
+                    title: Text(l10n.updateChannel),
+                    trailing: DropdownButton<AppUpdateChannel>(
+                      value: _settings.updateChannel,
+                      isDense: true,
+                      underline: const SizedBox.shrink(),
+                      items: [
+                        DropdownMenuItem(
+                          value: AppUpdateChannel.stable,
+                          child: Text(l10n.updateChannelStable),
+                        ),
+                        DropdownMenuItem(
+                          value: AppUpdateChannel.preview,
+                          child: Text(l10n.updateChannelPreview),
+                        ),
+                      ],
+                      onChanged: (channel) {
+                        if (channel != null) {
+                          unawaited(_settings.setUpdateChannel(channel));
+                        }
+                      },
+                    ),
+                  ),
               ],
             ),
     );

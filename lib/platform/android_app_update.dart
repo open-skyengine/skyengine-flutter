@@ -33,16 +33,14 @@ class DownloadNotificationPermissionStatus {
 }
 
 class AndroidUpdateDownloadRequest {
-  final Uri uri;
+  final List<Uri> urls;
   final String destinationPath;
-  final Map<String, String> headers;
   final int expectedSize;
   final String checksum;
 
   const AndroidUpdateDownloadRequest({
-    required this.uri,
+    required this.urls,
     required this.destinationPath,
-    required this.headers,
     required this.expectedSize,
     required this.checksum,
   });
@@ -77,14 +75,15 @@ class AndroidAppUpdate {
     if (!Platform.isAndroid) {
       return request.destinationPath;
     }
-    final result = await _channel
-        .invokeMethod<Map<dynamic, dynamic>>('downloadUpdateInBackground', {
-          'url': request.uri.toString(),
-          'destinationPath': request.destinationPath,
-          'headers': request.headers,
-          'expectedSize': request.expectedSize,
-          'checksum': request.checksum,
-        });
+    final result = await _channel.invokeMethod<Map<dynamic, dynamic>>(
+      'downloadUpdateInBackground',
+      {
+        'urls': request.urls.map((url) => url.toString()).toList(),
+        'destinationPath': request.destinationPath,
+        'expectedSize': request.expectedSize,
+        'checksum': request.checksum,
+      },
+    );
     final path = result?['path'];
     if (path is! String || path.isEmpty) {
       throw PlatformException(

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:skyengine/services/app_store_api.dart';
 import 'package:skyengine/services/emulator_update_checker.dart';
+import 'package:skyengine/services/github_app_update.dart';
 
 void main() {
   test('returns unsupported without invoking platform providers', () async {
@@ -14,17 +15,21 @@ void main() {
         return 1;
       },
       architectureProvider: () => kEmulatorArchitectureArm64,
-      updateProvider: ({required versionCode, required architecture}) async {
-        return const AppStoreEmulatorUpdate(
-          updateAvailable: false,
-          latest: null,
-        );
-      },
-      cleanup:
-          ({required destinationDir, required installedVersionCode}) async {},
+      updateProvider:
+          ({
+            required installedVersionCode,
+            required architecture,
+            required channel,
+          }) async {
+            return null;
+          },
+      cleanup: ({
+        required destinationDir,
+        required installedVersionCode,
+      }) async {},
     );
 
-    final result = await checker.check();
+    final result = await checker.check(channel: AppUpdateChannel.stable);
 
     expect(result.status, EmulatorUpdateCheckStatus.unsupported);
     expect(versionRead, isFalse);
@@ -36,27 +41,28 @@ void main() {
     int? cleanedVersionCode;
     int? requestedVersionCode;
     String? requestedArchitecture;
-    final latest = AppStoreEmulatorVersion(
-      id: 9,
-      platform: 'android',
-      architecture: kEmulatorArchitectureArm64,
+    const latest = GitHubAppUpdate(
       versionCode: 42,
       version: '1.2.3',
       changelog: '',
-      downloadUrl: null,
-      fileSize: 0,
-      checksum: '',
-      forceUpdate: false,
+      urls: [],
+      size: 1,
+      sha256: '',
     );
     final checker = EmulatorUpdateChecker(
       platformSupported: () => true,
       versionCodeProvider: () async => 41,
       architectureProvider: () => kEmulatorArchitectureArm64,
-      updateProvider: ({required versionCode, required architecture}) async {
-        requestedVersionCode = versionCode;
-        requestedArchitecture = architecture;
-        return AppStoreEmulatorUpdate(updateAvailable: true, latest: latest);
-      },
+      updateProvider:
+          ({
+            required installedVersionCode,
+            required architecture,
+            required channel,
+          }) async {
+            requestedVersionCode = installedVersionCode;
+            requestedArchitecture = architecture;
+            return latest;
+          },
       cleanup:
           ({required destinationDir, required installedVersionCode}) async {
             cleanedDirectory = destinationDir;
@@ -64,7 +70,10 @@ void main() {
           },
     );
 
-    final result = await checker.check(workingDirectory: workDir);
+    final result = await checker.check(
+      channel: AppUpdateChannel.preview,
+      workingDirectory: workDir,
+    );
 
     expect(result.status, EmulatorUpdateCheckStatus.updateAvailable);
     expect(result.latest, same(latest));
@@ -81,20 +90,25 @@ void main() {
       platformSupported: () => true,
       versionCodeProvider: () async => 41,
       architectureProvider: () => kEmulatorArchitectureArm,
-      updateProvider: ({required versionCode, required architecture}) async {
-        updateChecked = true;
-        return const AppStoreEmulatorUpdate(
-          updateAvailable: false,
-          latest: null,
-        );
-      },
+      updateProvider:
+          ({
+            required installedVersionCode,
+            required architecture,
+            required channel,
+          }) async {
+            updateChecked = true;
+            return null;
+          },
       cleanup: ({required destinationDir, required installedVersionCode}) {
         throw StateError('cleanup failed');
       },
       onCleanupError: (error, stackTrace) => cleanupError = error,
     );
 
-    final result = await checker.check(workingDirectory: Directory('work'));
+    final result = await checker.check(
+      channel: AppUpdateChannel.preview,
+      workingDirectory: Directory('work'),
+    );
 
     expect(result.status, EmulatorUpdateCheckStatus.upToDate);
     expect(updateChecked, isTrue);

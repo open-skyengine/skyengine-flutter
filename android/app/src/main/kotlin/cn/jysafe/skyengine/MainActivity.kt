@@ -288,16 +288,15 @@ class MainActivity : FlutterActivity() {
                         }
                     }
                     METHOD_DOWNLOAD_UPDATE_IN_BACKGROUND -> {
-                        val url = call.argument<String>(ARG_DOWNLOAD_URL)
+                        val urls = call.argument<List<String>>(ARG_DOWNLOAD_URLS)
                         val destinationPath = call.argument<String>(ARG_DESTINATION_PATH)
-                        val rawHeaders = call.argument<Map<*, *>>(ARG_HEADERS)
                         val expectedSize =
                             call.argument<Number>(ARG_EXPECTED_SIZE)?.toLong() ?: 0L
                         val checksum = call.argument<String>(ARG_CHECKSUM).orEmpty()
-                        if (url.isNullOrBlank() || destinationPath.isNullOrBlank()) {
+                        if (urls.isNullOrEmpty() || destinationPath.isNullOrBlank()) {
                             result.error(
                                 ERROR_BAD_ARGUMENTS,
-                                "Missing $ARG_DOWNLOAD_URL or $ARG_DESTINATION_PATH",
+                                "Missing $ARG_DOWNLOAD_URLS or $ARG_DESTINATION_PATH",
                                 null,
                             )
                             return@setMethodCallHandler
@@ -310,22 +309,12 @@ class MainActivity : FlutterActivity() {
                             )
                             return@setMethodCallHandler
                         }
-                        val headers = rawHeaders
-                            ?.entries
-                            ?.mapNotNull { entry ->
-                                val name = entry.key as? String
-                                val value = entry.value as? String
-                                if (name == null || value == null) null else name to value
-                            }
-                            ?.toMap()
-                            .orEmpty()
                         try {
                             pendingUpdateDownloadResult = result
                             UpdateDownloadService.start(
                                 this,
-                                url,
+                                urls,
                                 destinationPath,
-                                headers,
                                 expectedSize,
                                 checksum,
                             )
@@ -727,6 +716,7 @@ class MainActivity : FlutterActivity() {
         if (!apk.isFile) {
             error("APK not found: ${apk.absolutePath}")
         }
+        require(isSignedAppUpdate(apk)) { getString(R.string.update_package_signature_failed) }
         val uri = FileProvider.getUriForFile(
             this,
             "$packageName.fileprovider",
@@ -1280,9 +1270,8 @@ class MainActivity : FlutterActivity() {
         const val METHOD_SHOW_DOWNLOAD_FAILED = "showDownloadFailed"
         const val METHOD_CANCEL_DOWNLOAD_NOTIFICATION = "cancelDownloadNotification"
         const val ARG_APK_PATH = "path"
-        const val ARG_DOWNLOAD_URL = "url"
+        const val ARG_DOWNLOAD_URLS = "urls"
         const val ARG_DESTINATION_PATH = "destinationPath"
-        const val ARG_HEADERS = "headers"
         const val ARG_EXPECTED_SIZE = "expectedSize"
         const val ARG_CHECKSUM = "checksum"
         const val ARG_DOWNLOADED_BYTES = "downloadedBytes"

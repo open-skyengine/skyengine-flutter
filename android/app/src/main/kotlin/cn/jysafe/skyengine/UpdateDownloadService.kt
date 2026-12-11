@@ -7,12 +7,15 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.pm.PackageInfoCompat
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
@@ -74,24 +77,27 @@ class UpdateDownloadService : Service() {
                 file.delete()
             }
         }
-        request.tempFile.delete()
+        var failure: Exception? = null
+        for (url in request.urls) {
+            request.tempFile.delete()
+            showProgress(0L, request.expectedSize)
+            try {
+                return downloadFrom(url, request)
+            } catch (error: Exception) {
+                failure = error
+            }
+        }
+        throw failure ?: IllegalArgumentException(getString(R.string.update_download_invalid_arguments))
+    }
 
-        val connection = openDownloadConnection(request)
+    private fun downloadFrom(url: String, request: DownloadRequest): File {
+        val target = request.target
+        val connection = openDownloadConnection(url)
 
         try {
             val status = connection.responseCode
             if (status != HttpURLConnection.HTTP_OK) {
-                val body = connection.errorStream
-                    ?.bufferedReader()
-                    ?.use { it.readText().trim().take(500) }
-                    .orEmpty()
-                error(
-                    if (body.isEmpty()) {
-                        getString(R.string.download_failed_http, status)
-                    } else {
-                        body
-                    },
-                )
+                error(getString(R.string.download_failed_http, status))
             }
 
             val total = if (request.expectedSize > 0L) {
@@ -109,8 +115,11 @@ class UpdateDownloadService : Service() {
                     while (true) {
                         val count = input.read(buffer)
                         if (count < 0) break
-                        output.write(buffer, 0, count)
                         downloaded += count
+                        if (request.expectedSize > 0L && downloaded > request.expectedSize) {
+                            error(getString(R.string.update_package_incomplete))
+                        }
+                        output.write(buffer, 0, count)
 
                         val now = SystemClock.elapsedRealtime()
                         val percent = if (total > 0L) {
@@ -135,6 +144,9 @@ class UpdateDownloadService : Service() {
             if (!checksumMatches(request.tempFile, request.checksum)) {
                 error(getString(R.string.update_package_checksum_failed))
             }
+            if (!isSignedAppUpdate(request.tempFile)) {
+                error(getString(R.string.update_package_signature_failed))
+            }
 
             if (target.exists() && !target.delete()) {
                 error(getString(R.string.update_package_replace_failed))
@@ -148,21 +160,26 @@ class UpdateDownloadService : Service() {
         }
     }
 
-    private fun openDownloadConnection(request: DownloadRequest): HttpURLConnection {
-        var url = URL(request.url)
+    private fun openDownloadConnection(source: String): HttpURLConnection {
+        var url = URL(source)
         var redirectCount = 0
 
         while (true) {
+            require(url.protocol == "https") { getString(R.string.update_download_invalid_arguments) }
             val connection = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = CONNECT_TIMEOUT_MS
                 readTimeout = READ_TIMEOUT_MS
                 instanceFollowRedirects = false
                 useCaches = false
-                request.headers.forEach { (name, value) -> setRequestProperty(name, value) }
             }
 
-            val status = connection.responseCode
+            val status = try {
+                connection.responseCode
+            } catch (error: Exception) {
+                connection.disconnect()
+                throw error
+            }
             if (!isRedirect(status)) {
                 return connection
             }
@@ -351,31 +368,26 @@ class UpdateDownloadService : Service() {
     }
 
     private fun Intent.toRequest(): DownloadRequest? {
-        val url = getStringExtra(EXTRA_URL)?.takeIf { it.isNotBlank() } ?: return null
+        val urls = getStringArrayExtra(EXTRA_URLS)?.toList()?.takeIf { it.isNotEmpty() }
+            ?: return null
         val destinationPath = getStringExtra(EXTRA_DESTINATION_PATH)
             ?.takeIf { it.isNotBlank() }
             ?: return null
-        val headerNames = getStringArrayExtra(EXTRA_HEADER_NAMES).orEmpty()
-        val headerValues = getStringArrayExtra(EXTRA_HEADER_VALUES).orEmpty()
-        if (headerNames.size != headerValues.size) return null
-        val headers = headerNames.indices.associate { headerNames[it] to headerValues[it] }
         return DownloadRequest(
-            url = url,
+            urls = urls,
             target = File(destinationPath),
-            headers = headers,
             expectedSize = getLongExtra(EXTRA_EXPECTED_SIZE, 0L),
             checksum = getStringExtra(EXTRA_CHECKSUM).orEmpty(),
         )
     }
 
     private data class DownloadRequest(
-        val url: String,
+        val urls: List<String>,
         val target: File,
-        val headers: Map<String, String>,
         val expectedSize: Long,
         val checksum: String,
     ) {
-        val tempFile: File get() = File("${target.absolutePath}.download")
+        val tempFile: File get() = File(target.parentFile, ".${target.name}.download.apk")
     }
 
     companion object {
@@ -386,10 +398,8 @@ class UpdateDownloadService : Service() {
         const val EXTRA_RESULT_PATH = "updateResultPath"
         const val EXTRA_RESULT_ERROR = "updateResultError"
 
-        private const val EXTRA_URL = "url"
+        private const val EXTRA_URLS = "urls"
         private const val EXTRA_DESTINATION_PATH = "destinationPath"
-        private const val EXTRA_HEADER_NAMES = "headerNames"
-        private const val EXTRA_HEADER_VALUES = "headerValues"
         private const val EXTRA_EXPECTED_SIZE = "expectedSize"
         private const val EXTRA_CHECKSUM = "checksum"
         private const val NOTIFICATION_CHANNEL_ID = "app_update"
@@ -408,17 +418,14 @@ class UpdateDownloadService : Service() {
 
         fun start(
             context: Context,
-            url: String,
+            urls: List<String>,
             destinationPath: String,
-            headers: Map<String, String>,
             expectedSize: Long,
             checksum: String,
         ) {
             val intent = Intent(context, UpdateDownloadService::class.java).apply {
-                putExtra(EXTRA_URL, url)
+                putExtra(EXTRA_URLS, urls.toTypedArray())
                 putExtra(EXTRA_DESTINATION_PATH, destinationPath)
-                putExtra(EXTRA_HEADER_NAMES, headers.keys.toTypedArray())
-                putExtra(EXTRA_HEADER_VALUES, headers.values.toTypedArray())
                 putExtra(EXTRA_EXPECTED_SIZE, expectedSize)
                 putExtra(EXTRA_CHECKSUM, checksum)
             }
@@ -432,4 +439,26 @@ class UpdateDownloadService : Service() {
             return String.format("%.1f MB", kib / 1024.0)
         }
     }
+}
+
+@Suppress("DEPRECATION")
+internal fun Context.isSignedAppUpdate(apk: File): Boolean {
+    val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        PackageManager.GET_SIGNING_CERTIFICATES
+    } else {
+        PackageManager.GET_SIGNATURES
+    }
+    val candidate = packageManager.getPackageArchiveInfo(apk.absolutePath, flags) ?: return false
+    if (candidate.packageName != packageName) return false
+    val installed = packageManager.getPackageInfo(packageName, flags)
+    if (PackageInfoCompat.getLongVersionCode(candidate) <= PackageInfoCompat.getLongVersionCode(installed)) {
+        return false
+    }
+    fun signers(info: PackageInfo) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        info.signingInfo?.apkContentsSigners.orEmpty().toSet()
+    } else {
+        info.signatures.orEmpty().toSet()
+    }
+    val installedSigners = signers(installed)
+    return installedSigners.isNotEmpty() && installedSigners == signers(candidate)
 }

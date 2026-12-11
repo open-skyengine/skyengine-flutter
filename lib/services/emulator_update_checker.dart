@@ -3,13 +3,15 @@ import 'dart:io';
 
 import '../platform/android_app_update.dart';
 import 'app_store_api.dart';
+import 'github_app_update.dart';
 
 typedef EmulatorVersionCodeProvider = Future<int?> Function();
 typedef EmulatorArchitectureProvider = String Function();
 typedef EmulatorPlatformSupportProvider = bool Function();
-typedef EmulatorUpdateProvider = Future<AppStoreEmulatorUpdate> Function({
-  required int? versionCode,
+typedef EmulatorUpdateProvider = Future<GitHubAppUpdate?> Function({
+  required int installedVersionCode,
   required String architecture,
+  required AppUpdateChannel channel,
 });
 typedef EmulatorUpdateCleanup = Future<void> Function({
   required Directory destinationDir,
@@ -24,7 +26,7 @@ enum EmulatorUpdateCheckStatus { unsupported, upToDate, updateAvailable }
 
 class EmulatorUpdateCheckResult {
   final EmulatorUpdateCheckStatus status;
-  final AppStoreEmulatorVersion? latest;
+  final GitHubAppUpdate? latest;
 
   const EmulatorUpdateCheckResult._(this.status, {this.latest});
 
@@ -34,9 +36,8 @@ class EmulatorUpdateCheckResult {
   const EmulatorUpdateCheckResult.upToDate()
     : this._(EmulatorUpdateCheckStatus.upToDate);
 
-  const EmulatorUpdateCheckResult.updateAvailable(
-    AppStoreEmulatorVersion latest,
-  ) : this._(EmulatorUpdateCheckStatus.updateAvailable, latest: latest);
+  const EmulatorUpdateCheckResult.updateAvailable(GitHubAppUpdate latest)
+    : this._(EmulatorUpdateCheckStatus.updateAvailable, latest: latest);
 }
 
 class EmulatorUpdateChecker {
@@ -57,30 +58,15 @@ class EmulatorUpdateChecker {
   });
 
   factory EmulatorUpdateChecker.android({
-    required AppStoreClient appStoreClient,
+    required EmulatorUpdateCleanup cleanup,
     required AndroidAppUpdate androidAppUpdate,
   }) {
     return EmulatorUpdateChecker(
       platformSupported: () => Platform.isAndroid,
       versionCodeProvider: androidAppUpdate.getVersionCode,
       architectureProvider: currentEmulatorArchitecture,
-      updateProvider:
-          ({required int? versionCode, required String architecture}) {
-            return appStoreClient.checkEmulatorUpdate(
-              versionCode: versionCode,
-              architecture: architecture,
-            );
-          },
-      cleanup:
-          ({
-            required Directory destinationDir,
-            required int installedVersionCode,
-          }) {
-            return appStoreClient.cleanupInstalledEmulatorUpdates(
-              destinationDir: destinationDir,
-              installedVersionCode: installedVersionCode,
-            );
-          },
+      updateProvider: const GitHubAppUpdateClient().check,
+      cleanup: cleanup,
       onCleanupError: (error, stackTrace) {
         developer.log(
           'Failed to clean installed update packages',
@@ -92,13 +78,19 @@ class EmulatorUpdateChecker {
     );
   }
 
-  Future<EmulatorUpdateCheckResult> check({Directory? workingDirectory}) async {
+  Future<EmulatorUpdateCheckResult> check({
+    required AppUpdateChannel channel,
+    Directory? workingDirectory,
+  }) async {
     if (!_platformSupported()) {
       return const EmulatorUpdateCheckResult.unsupported();
     }
 
     final versionCode = await _versionCodeProvider();
-    if (versionCode != null && workingDirectory != null) {
+    if (versionCode == null) {
+      throw StateError('Could not read the installed Android version code');
+    }
+    if (workingDirectory != null) {
       final updatesDir = Directory(
         '${workingDirectory.path}${Platform.pathSeparator}updates',
       );
@@ -112,12 +104,12 @@ class EmulatorUpdateChecker {
       }
     }
 
-    final update = await _updateProvider(
-      versionCode: versionCode,
+    final latest = await _updateProvider(
+      installedVersionCode: versionCode,
       architecture: _architectureProvider(),
+      channel: channel,
     );
-    final latest = update.latest;
-    if (!update.updateAvailable || latest == null) {
+    if (latest == null) {
       return const EmulatorUpdateCheckResult.upToDate();
     }
     return EmulatorUpdateCheckResult.updateAvailable(latest);

@@ -8,6 +8,7 @@
     <string name="download_failed_http">下载失败（HTTP %1$d）</string>
     <string name="update_package_incomplete">下载的更新包不完整</string>
     <string name="update_package_checksum_failed">下载的更新包校验失败</string>
+    <string name="update_package_signature_failed">此 APK 不是当前应用的有效签名更新</string>
     <string name="update_package_replace_failed">无法替换旧更新包</string>
     <string name="update_package_save_failed">无法保存更新包</string>
     <string name="download_redirect_invalid">下载跳转地址无效（HTTP %1$d）</string>

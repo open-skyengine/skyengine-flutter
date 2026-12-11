@@ -111,7 +111,13 @@ Debug APK 和通用 Release APK 会包含调试资源或多个原生 ABI，因�
 - `skyengine-v<version>-arm64-v8a.apk`
 - `skyengine-v<version>-armeabi-v7a.apk`
 
-发布流程还会以相同版本号将 APK 上传到模拟器更新服务。需要配置
+Android 客户端通过 GitHub Releases 附件 `update.json` 检查更新。正式版读取最新正式
+Release，预览版读取 `continuous`，可在「设置 → 模拟器设置 → 更新通道」切换。
+客户端依次尝试 GitHub、`ghfast.top` 和 `gh-proxy.com`，下载后校验 SHA-256 和 APK
+签名。切换通道只会提供版本号高于当前安装版本的 APK。两个通道分别在首次按此工作流
+发布后提供更新清单。
+
+发布流程还会为旧版客户端向模拟器更新服务上传 APK。需要配置
 `MRP_SERVER`，并提供具有 `emulator_apk:publish` 权限的
 `MRP_ACCESS_TOKEN` secret。CI 会先把 APK 上传到七牛私有空间，再把一小时有效的
 下载凭证地址交给更新服务抓取。还需要配置以下 GitHub Secrets：

@@ -11,6 +11,9 @@ on:
 permissions:
   contents: write
 
+env:
+  CONTINUOUS_VERSION: 1.0.16-continuous
+
 jobs:
   verify:
     name: Analyze and test
@@ -132,11 +135,12 @@ jobs:
           if [ -n "$APP_STORE_BASE_URL" ]; then
             DART_DEFINES+=("--dart-define=APP_STORE_BASE_URL=$APP_STORE_BASE_URL")
           fi
-          flutter build apk --release "${DART_DEFINES[@]}" --target-platform android-arm,android-arm64 --build-name 1.0.16-continuous --build-number ${{ github.run_number }}
+          DART_DEFINES+=("--dart-define=APP_UPDATE_CHANNEL=preview")
+          flutter build apk --release "${DART_DEFINES[@]}" --target-platform android-arm,android-arm64 --build-name "$CONTINUOUS_VERSION" --build-number ${{ github.run_number }}
           cp build/app/outputs/flutter-apk/app-release.apk dist/skyengine-continuous.apk
-          flutter build apk --release "${DART_DEFINES[@]}" --target-platform android-arm64 --build-name 1.0.16-continuous --build-number ${{ github.run_number }}
+          flutter build apk --release "${DART_DEFINES[@]}" --target-platform android-arm64 --build-name "$CONTINUOUS_VERSION" --build-number ${{ github.run_number }}
           cp build/app/outputs/flutter-apk/app-release.apk dist/skyengine-continuous-arm64-v8a.apk
-          flutter build apk --release "${DART_DEFINES[@]}" --target-platform android-arm --build-name 1.0.16-continuous --build-number ${{ github.run_number }}
+          flutter build apk --release "${DART_DEFINES[@]}" --target-platform android-arm --build-name "$CONTINUOUS_VERSION" --build-number ${{ github.run_number }}
           cp build/app/outputs/flutter-apk/app-release.apk dist/skyengine-continuous-armeabi-v7a.apk
 
       - name: Upload APK artifacts
@@ -167,6 +171,9 @@ jobs:
           git tag --force continuous "$GITHUB_SHA"
           git push --force origin refs/tags/continuous
 
+      - name: Generate preview update manifest
+        run: node tool/build_android_update_manifest.js dist continuous "$GITHUB_RUN_NUMBER" "$CONTINUOUS_VERSION"
+
       - name: Update continuous release
         uses: softprops/action-gh-release@v2
         with:
@@ -178,6 +185,7 @@ jobs:
             dist/skyengine-continuous.apk
             dist/skyengine-continuous-arm64-v8a.apk
             dist/skyengine-continuous-armeabi-v7a.apk
+            dist/update.json
 
   build-release:
     name: Build release APK
@@ -306,6 +314,9 @@ jobs:
           name: release-apks
           path: dist
 
+      - name: Generate stable update manifest
+        run: node tool/build_android_update_manifest.js dist "$GITHUB_REF_NAME" "$GITHUB_RUN_NUMBER" "${GITHUB_REF_NAME#v}" CHANGELOG.MD
+
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
@@ -316,6 +327,7 @@ jobs:
             dist/skyengine-${{ github.ref_name }}.apk
             dist/skyengine-${{ github.ref_name }}-arm64-v8a.apk
             dist/skyengine-${{ github.ref_name }}-armeabi-v7a.apk
+            dist/update.json
 
       - name: Upload and publish universal APK
         env:
