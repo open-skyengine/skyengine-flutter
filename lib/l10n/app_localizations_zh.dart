@@ -298,6 +298,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get numericKeypad => '9键';
 
   @override
+  String get feedback => '问题反馈';
+
+  @override
+  String get feedbackDescription => '前往 GitHub Issues 提交问题或建议';
+
+  @override
   String get openGitHubFailed => '无法打开 GitHub';
 
   @override

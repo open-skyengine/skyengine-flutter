@@ -13,6 +13,8 @@ typedef AppVersionLoader = Future<String> Function();
 typedef ExternalUrlLauncher = Future<bool> Function(Uri uri);
 
 const _githubRepositoryUrl = 'https://github.com/open-skyengine';
+const _githubIssuesUrl =
+    'https://github.com/open-skyengine/skyengine-flutter/issues';
 
 class AboutPage extends StatefulWidget {
   final Future<void> Function()? onCheckForUpdate;
@@ -63,8 +65,8 @@ class _AboutPageState extends State<AboutPage> {
     }
   }
 
-  Future<void> _openGitHub() async {
-    final uri = Uri.parse(_githubRepositoryUrl);
+  Future<void> _openGitHub(String url) async {
+    final uri = Uri.parse(url);
     try {
       final opened = await (widget.externalUrlLauncher ?? _launchExternal)(uri);
       if (!opened && mounted) {
@@ -153,11 +155,18 @@ class _AboutPageState extends State<AboutPage> {
                 : () => unawaited(_checkForUpdate()),
           ),
           ListTile(
+            leading: const Icon(Icons.feedback_outlined),
+            title: Text(l10n.feedback),
+            subtitle: Text(l10n.feedbackDescription),
+            trailing: const Icon(Icons.open_in_new),
+            onTap: () => unawaited(_openGitHub(_githubIssuesUrl)),
+          ),
+          ListTile(
             leading: const Icon(Icons.code),
             title: const Text('Github'),
             subtitle: const Text('github.com/open-skyengine'),
             trailing: const Icon(Icons.open_in_new),
-            onTap: () => unawaited(_openGitHub()),
+            onTap: () => unawaited(_openGitHub(_githubRepositoryUrl)),
           ),
         ],
       ),

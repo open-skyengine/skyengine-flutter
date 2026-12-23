@@ -117,6 +117,8 @@
   "newest": "Newest",
   "notRecognized": "Not recognized",
   "numericKeypad": "9-key keypad",
+  "feedback": "Feedback",
+  "feedbackDescription": "Report issues or suggestions on GitHub Issues",
   "openGitHubFailed": "Unable to open GitHub",
   "path": "Path",
   "mostDownloaded": "Most downloaded",

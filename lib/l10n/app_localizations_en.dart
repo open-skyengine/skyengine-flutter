@@ -302,6 +302,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get numericKeypad => '9-key keypad';
 
   @override
+  String get feedback => 'Feedback';
+
+  @override
+  String get feedbackDescription =>
+      'Report issues or suggestions on GitHub Issues';
+
+  @override
   String get openGitHubFailed => 'Unable to open GitHub';
 
   @override

@@ -635,6 +635,18 @@ abstract class AppLocalizations {
   /// **'9-key keypad'**
   String get numericKeypad;
 
+  /// No description provided for @feedback.
+  ///
+  /// In en, this message translates to:
+  /// **'Feedback'**
+  String get feedback;
+
+  /// No description provided for @feedbackDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Report issues or suggestions on GitHub Issues'**
+  String get feedbackDescription;
+
   /// No description provided for @openGitHubFailed.
   ///
   /// In en, this message translates to:

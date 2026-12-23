@@ -90,6 +90,8 @@
   "newest": "新发布",
   "notRecognized": "未识别",
   "numericKeypad": "9键",
+  "feedback": "问题反馈",
+  "feedbackDescription": "前往 GitHub Issues 提交问题或建议",
   "openGitHubFailed": "无法打开 GitHub",
   "path": "路径",
   "mostDownloaded": "下载多",

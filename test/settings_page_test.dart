@@ -27,7 +27,7 @@ void main() {
     expect(find.text('检查更新'), findsOneWidget);
     expect(find.text('调试'), findsOneWidget);
     expect(find.text('Github'), findsOneWidget);
-    final orderedTitles = ['当前版本', '调试', '检查更新', 'Github'];
+    final orderedTitles = ['当前版本', '调试', '检查更新', '问题反馈', 'Github'];
     final positions = orderedTitles
         .map((title) => tester.getTopLeft(find.text(title)).dy)
         .toList();
@@ -132,5 +132,33 @@ void main() {
     await tester.pump();
 
     expect(openedUri, Uri.parse('https://github.com/open-skyengine'));
+  });
+
+  testWidgets('feedback tile opens the GitHub issues page', (tester) async {
+    Uri? openedUri;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SettingsPage(
+            versionLoader: () async => '1.0.1 (4)',
+            externalUrlLauncher: (uri) async {
+              openedUri = uri;
+              return true;
+            },
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('关于'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('问题反馈'));
+    await tester.pump();
+
+    expect(
+      openedUri,
+      Uri.parse('https://github.com/open-skyengine/skyengine-flutter/issues'),
+    );
   });
 }
