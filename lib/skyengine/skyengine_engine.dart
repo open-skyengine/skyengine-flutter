@@ -607,7 +607,7 @@ class SkyEngineEngine {
     }
 
     try {
-      bridge.setEnabled(motionActive() >= 0);
+      bridge.setEnabled(motionActive() > 0);
     } catch (error) {
       lastError = 'Motion state query failed: $error';
       bridge.setEnabled(false);
