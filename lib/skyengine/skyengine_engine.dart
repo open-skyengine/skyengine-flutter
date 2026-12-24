@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ffi';
 import 'dart:typed_data';
 import 'package:ffi/ffi.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'skyengine_audio_player.dart';
 import 'skyengine_bindings.dart';
 import 'skyengine_motion_sensor.dart';
@@ -81,6 +82,7 @@ class SkyEngineEngine {
   static const Duration _statePollInterval = Duration(milliseconds: 16);
 
   SkyEngineBindings? _bindings;
+  final String? _libraryPath;
   final int panelScreenWidth;
   final int panelScreenHeight;
   int _screenWidth;
@@ -128,6 +130,7 @@ class SkyEngineEngine {
     int screenWidth = 240,
     int screenHeight = 320,
     SkyEngineMotionSampleStreamFactory? motionSampleStreamFactory,
+    this._libraryPath,
   }) : panelScreenWidth = screenWidth,
        panelScreenHeight = screenHeight,
        _screenWidth = screenWidth,
@@ -141,6 +144,20 @@ class SkyEngineEngine {
     }
   }
 
+  SkyEngineBindings _loadBindings() {
+    final libraryPath = _libraryPath;
+    if (libraryPath != null) {
+      try {
+        return SkyEngineBindings(libraryPath: libraryPath);
+      } catch (error) {
+        debugPrint(
+          'Failed to load downloaded engine, using the packaged one: $error',
+        );
+      }
+    }
+    return SkyEngineBindings();
+  }
+
   bool _ensureBindings() {
     if (_disposed) {
       lastError = 'Engine already disposed';
@@ -148,7 +165,7 @@ class SkyEngineEngine {
     }
     if (_bindings != null) return true;
     try {
-      _bindings = SkyEngineBindings();
+      _bindings = _loadBindings();
       _audioPlayer = SkyEngineAudioPlayer(bindings: _bindings!);
       return true;
     } catch (e) {

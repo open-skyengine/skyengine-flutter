@@ -6,6 +6,7 @@ import '../l10n/l10n.dart';
 import '../models/keypad_mode.dart';
 import '../services/emulator_settings.dart';
 import '../services/emulator_runtime_config.dart';
+import '../services/engine_library.dart';
 import '../services/local_mrp_files.dart';
 import '../models/mrp_resolution.dart';
 import '../platform/android_screen_orientation.dart';
@@ -251,6 +252,7 @@ class _MrpPlayerPageState extends State<MrpPlayerPage>
 
   Future<void> _startEngine() async {
     await EmulatorSettings.instance.ensureLoaded();
+    await EngineLibrary.instance.ensureLoaded();
     if (!mounted || _disposedEngine) {
       return;
     }
@@ -296,6 +298,7 @@ class _MrpPlayerPageState extends State<MrpPlayerPage>
       motionSampleStreamFactory: Platform.isAndroid
           ? androidMotionSampleStream
           : null,
+      libraryPath: EngineLibrary.instance.installed?.path,
     );
 
     final initRet = engine.init();

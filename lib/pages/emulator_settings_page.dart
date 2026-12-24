@@ -1,11 +1,12 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/l10n.dart';
 import '../services/emulator_settings.dart';
+import '../services/engine_library.dart';
 import '../services/github_app_update.dart';
+import '../widgets/engine_update_dialog.dart';
 
 class EmulatorSettingsPage extends StatefulWidget {
   const EmulatorSettingsPage({super.key});
@@ -16,14 +17,20 @@ class EmulatorSettingsPage extends StatefulWidget {
 
 class _EmulatorSettingsPageState extends State<EmulatorSettingsPage> {
   final EmulatorSettings _settings = EmulatorSettings.instance;
+  final EngineLibrary _engineLibrary = EngineLibrary.instance;
   bool _loaded = false;
+  bool _checkingEngine = false;
 
   @override
   void initState() {
     super.initState();
     _settings.addListener(_onSettingsChanged);
+    _engineLibrary.addListener(_onSettingsChanged);
     unawaited(
-      _settings.ensureLoaded().then((_) {
+      Future.wait([
+        _settings.ensureLoaded(),
+        _engineLibrary.ensureLoaded(),
+      ]).then((_) {
         if (mounted) {
           setState(() => _loaded = true);
         }
@@ -34,12 +41,21 @@ class _EmulatorSettingsPageState extends State<EmulatorSettingsPage> {
   @override
   void dispose() {
     _settings.removeListener(_onSettingsChanged);
+    _engineLibrary.removeListener(_onSettingsChanged);
     super.dispose();
   }
 
   void _onSettingsChanged() {
     if (mounted) {
       setState(() {});
+    }
+  }
+
+  Future<void> _checkEngineUpdate() async {
+    setState(() => _checkingEngine = true);
+    await checkEngineUpdate(context, showResult: true);
+    if (mounted) {
+      setState(() => _checkingEngine = false);
     }
   }
 
@@ -71,7 +87,7 @@ class _EmulatorSettingsPageState extends State<EmulatorSettingsPage> {
                     },
                   ),
                 ),
-                if (Platform.isAndroid)
+                if (EngineLibrary.platform != null)
                   ListTile(
                     leading: const Icon(Icons.system_update_alt),
                     title: Text(l10n.updateChannel),
@@ -95,6 +111,36 @@ class _EmulatorSettingsPageState extends State<EmulatorSettingsPage> {
                         }
                       },
                     ),
+                  ),
+                if (EngineLibrary.platform != null)
+                  ListTile(
+                    leading: const Icon(Icons.developer_board),
+                    title: Text(l10n.engineVersion),
+                    subtitle: Text(
+                      _checkingEngine
+                          ? l10n.checkingForUpdates
+                          : _engineLibrary.installed == null
+                          ? l10n.engineVersionBundled(_engineLibrary.version)
+                          : l10n.engineVersionDownloaded(
+                              _engineLibrary.version,
+                            ),
+                    ),
+                    trailing: _checkingEngine
+                        ? const SizedBox.square(
+                            dimension: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.refresh),
+                    onTap: _checkingEngine
+                        ? null
+                        : () => unawaited(_checkEngineUpdate()),
+                  ),
+                if (_engineLibrary.installed != null)
+                  ListTile(
+                    leading: const Icon(Icons.settings_backup_restore),
+                    title: Text(l10n.engineRestoreBundled),
+                    subtitle: Text(l10n.engineRestoreBundledDescription),
+                    onTap: () => unawaited(_engineLibrary.restoreBundled()),
                   ),
               ],
             ),

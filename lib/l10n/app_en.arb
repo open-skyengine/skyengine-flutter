@@ -57,6 +57,22 @@
   },
   "emulatorSettings": "Emulator settings",
   "emptyStore": "No content available",
+  "engineRestoreBundled": "Restore the built-in engine",
+  "engineRestoreBundledDescription": "Remove the downloaded engine if apps misbehave",
+  "engineUpdated": "Engine updated. It takes effect the next time an app starts.",
+  "engineUpdatePrompt": "Download and update the engine? ({size} MB)",
+  "@engineUpdatePrompt": {
+    "placeholders": {"size": {"type": "String"}}
+  },
+  "engineVersion": "Engine version",
+  "engineVersionBundled": "{version} (built-in)",
+  "@engineVersionBundled": {
+    "placeholders": {"version": {"type": "String"}}
+  },
+  "engineVersionDownloaded": "{version} (downloaded)",
+  "@engineVersionDownloaded": {
+    "placeholders": {"version": {"type": "String"}}
+  },
   "enableNotifications": "Enable notifications",
   "enterFullscreen": "Enter fullscreen",
   "expandFilters": "Expand filters",
@@ -108,6 +124,10 @@
   "newVersionAvailable": "New version available",
   "newVersionAvailableWithVersion": "New version {version} available",
   "@newVersionAvailableWithVersion": {
+    "placeholders": {"version": {"type": "String"}}
+  },
+  "newEngineAvailable": "New engine {version} available",
+  "@newEngineAvailable": {
     "placeholders": {"version": {"type": "String"}}
   },
   "noKeypad": "No keypad",

@@ -162,6 +162,35 @@ class AppLocalizationsEn extends AppLocalizations {
   String get emptyStore => 'No content available';
 
   @override
+  String get engineRestoreBundled => 'Restore the built-in engine';
+
+  @override
+  String get engineRestoreBundledDescription =>
+      'Remove the downloaded engine if apps misbehave';
+
+  @override
+  String get engineUpdated =>
+      'Engine updated. It takes effect the next time an app starts.';
+
+  @override
+  String engineUpdatePrompt(String size) {
+    return 'Download and update the engine? ($size MB)';
+  }
+
+  @override
+  String get engineVersion => 'Engine version';
+
+  @override
+  String engineVersionBundled(String version) {
+    return '$version (built-in)';
+  }
+
+  @override
+  String engineVersionDownloaded(String version) {
+    return '$version (downloaded)';
+  }
+
+  @override
   String get enableNotifications => 'Enable notifications';
 
   @override
@@ -277,6 +306,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String newVersionAvailableWithVersion(String version) {
     return 'New version $version available';
+  }
+
+  @override
+  String newEngineAvailable(String version) {
+    return 'New engine $version available';
   }
 
   @override

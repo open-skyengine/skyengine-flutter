@@ -137,6 +137,23 @@ node tool/publish_emulator_apk.js `
   --architecture arm64-v8a
 ```
 
+## 内核更新
+
+应用自带由 `skyengine` 子模块编译的内核，也可以从
+[skyengine-v2 Releases](https://github.com/open-skyengine/skyengine-v2/releases)
+单独下载更新的内核，不需要重新安装应用。支持 Android（arm64-v8a、armeabi-v7a、
+x86_64）、Linux x86_64 和 Windows x86_64。
+
+- 启动时没有应用更新才会检查内核更新，也可以在「设置 → 模拟器设置 → 内核版本」手动
+  检查。内核与应用共用更新通道，更新后下次运行 MRP 时生效。
+- 内核没有签名，清单必须直接来自 GitHub；直连失败时，只接受与 GitHub API 给出的
+  SHA-256 一致的镜像内容。动态库按清单校验大小和 SHA-256，并试加载成功后才启用。
+- 只会安装 `apiVersion` 与 `kEngineApiVersion` 相同的内核。下载的内核损坏、无法加载或
+  不比内置内核新时，自动改用内置内核；也可以在设置中手动恢复。
+
+更新 `skyengine` 子模块时，需要按对应 Release 的 `engine.json` 同步修改
+`lib/skyengine/bundled_engine.dart`，`flutter test` 会检查提交是否一致。
+
 ## 许可证
 
 本项目采用 [MIT 许可证](LICENSE)。SkyEngine 子模块也采用 MIT 许可证，

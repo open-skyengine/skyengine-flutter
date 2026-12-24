@@ -383,6 +383,48 @@ abstract class AppLocalizations {
   /// **'No content available'**
   String get emptyStore;
 
+  /// No description provided for @engineRestoreBundled.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore the built-in engine'**
+  String get engineRestoreBundled;
+
+  /// No description provided for @engineRestoreBundledDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the downloaded engine if apps misbehave'**
+  String get engineRestoreBundledDescription;
+
+  /// No description provided for @engineUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Engine updated. It takes effect the next time an app starts.'**
+  String get engineUpdated;
+
+  /// No description provided for @engineUpdatePrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Download and update the engine? ({size} MB)'**
+  String engineUpdatePrompt(String size);
+
+  /// No description provided for @engineVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Engine version'**
+  String get engineVersion;
+
+  /// No description provided for @engineVersionBundled.
+  ///
+  /// In en, this message translates to:
+  /// **'{version} (built-in)'**
+  String engineVersionBundled(String version);
+
+  /// No description provided for @engineVersionDownloaded.
+  ///
+  /// In en, this message translates to:
+  /// **'{version} (downloaded)'**
+  String engineVersionDownloaded(String version);
+
   /// No description provided for @enableNotifications.
   ///
   /// In en, this message translates to:
@@ -592,6 +634,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'New version {version} available'**
   String newVersionAvailableWithVersion(String version);
+
+  /// No description provided for @newEngineAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'New engine {version} available'**
+  String newEngineAvailable(String version);
 
   /// No description provided for @noKeypad.
   ///

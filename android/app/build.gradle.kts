@@ -24,6 +24,7 @@ val androidAbiByTargetPlatform =
     mapOf(
         "android-arm" to "armeabi-v7a",
         "android-arm64" to "arm64-v8a",
+        "android-x64" to "x86_64",
     )
 val targetAndroidAbis =
     providers.gradleProperty("target-platform").orNull

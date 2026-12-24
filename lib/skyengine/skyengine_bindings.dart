@@ -142,8 +142,11 @@ class SkyEngineBindings {
   late final SkyEngineApiCancelEditDart cancelEdit;
   SkyEngineApiLastErrorDart? lastError;
 
-  SkyEngineBindings() {
-    if (Platform.isAndroid || Platform.isLinux) {
+  /// Opens the library at [libraryPath], or the one packaged with the app.
+  SkyEngineBindings({String? libraryPath}) {
+    if (libraryPath != null) {
+      _lib = DynamicLibrary.open(libraryPath);
+    } else if (Platform.isAndroid || Platform.isLinux) {
       _lib = DynamicLibrary.open('libskyengine.so');
     } else if (Platform.isWindows) {
       _lib = DynamicLibrary.open('skyengine.dll');

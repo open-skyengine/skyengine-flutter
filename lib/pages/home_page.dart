@@ -17,6 +17,7 @@ import '../services/github_app_update.dart';
 import '../services/local_mrp_database.dart';
 import '../services/local_mrp_files.dart';
 import '../services/theme_settings.dart';
+import '../widgets/engine_update_dialog.dart';
 import 'settings_page.dart';
 
 typedef AppStoreRunMrp = void Function(String path, {String? resolution});
@@ -180,7 +181,7 @@ class _HomePageState extends State<HomePage> {
       unawaited(_refreshRemoteConfig());
     }
     if (widget.enableStartupUpdateCheck) {
-      unawaited(_checkAppUpdate());
+      unawaited(_checkStartupUpdates());
     }
     await _refreshFileList();
     await _openInitialMrp();
@@ -318,6 +319,15 @@ class _HomePageState extends State<HomePage> {
     } catch (error, stackTrace) {
       debugPrintStack(stackTrace: stackTrace);
       debugPrint('Failed to refresh app config: $error');
+    }
+  }
+
+  /// A new app brings its own engine, so the engine is only offered when there
+  /// is no app update.
+  Future<void> _checkStartupUpdates() async {
+    await _checkAppUpdate();
+    if (mounted && !_updatePromptShown) {
+      await checkEngineUpdate(context);
     }
   }
 

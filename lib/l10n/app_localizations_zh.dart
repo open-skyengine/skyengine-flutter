@@ -160,6 +160,33 @@ class AppLocalizationsZh extends AppLocalizations {
   String get emptyStore => '暂无内容';
 
   @override
+  String get engineRestoreBundled => '恢复内置内核';
+
+  @override
+  String get engineRestoreBundledDescription => '下载的内核运行异常时，可删除并改用内置内核';
+
+  @override
+  String get engineUpdated => '内核已更新，下次启动应用时生效';
+
+  @override
+  String engineUpdatePrompt(String size) {
+    return '是否下载并更新内核？（$size MB）';
+  }
+
+  @override
+  String get engineVersion => '内核版本';
+
+  @override
+  String engineVersionBundled(String version) {
+    return '$version（内置）';
+  }
+
+  @override
+  String engineVersionDownloaded(String version) {
+    return '$version（已下载）';
+  }
+
+  @override
   String get enableNotifications => '开启通知';
 
   @override
@@ -274,6 +301,11 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String newVersionAvailableWithVersion(String version) {
     return '发现新版本 $version';
+  }
+
+  @override
+  String newEngineAvailable(String version) {
+    return '发现新内核 $version';
   }
 
   @override

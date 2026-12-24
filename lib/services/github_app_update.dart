@@ -1,15 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:crypto/crypto.dart' as crypto;
-
 import 'app_store_api.dart' show kEmulatorArchitectureUniversal;
+import 'github_release.dart';
 
 enum AppUpdateChannel { stable, preview }
 
 const _releaseUrl =
     'https://github.com/open-skyengine/skyengine-flutter/releases';
-const _defaultMirrors = ['https://ghfast.top', 'https://gh-proxy.com'];
 
 class GitHubAppUpdate {
   final int versionCode;
@@ -32,11 +30,7 @@ class GitHubAppUpdate {
     '${directory.path}${Platform.pathSeparator}skyengine-v$versionCode-id0.apk',
   );
 
-  Future<bool> isCached(File file) async {
-    return await file.exists() &&
-        await file.length() == size &&
-        (await crypto.sha256.bind(file.openRead()).first).toString() == sha256;
-  }
+  Future<bool> isCached(File file) => fileMatches(file, size, sha256);
 }
 
 class GitHubAppUpdateClient {
@@ -45,7 +39,7 @@ class GitHubAppUpdateClient {
 
   const GitHubAppUpdateClient({
     this.releaseUrl = _releaseUrl,
-    this.mirrors = _defaultMirrors,
+    this.mirrors = kGitHubMirrors,
   });
 
   Future<GitHubAppUpdate?> check({
@@ -59,7 +53,11 @@ class GitHubAppUpdateClient {
     Object? failure;
     for (final uri in _sources(Uri.parse('$releaseUrl/$path'))) {
       try {
-        final update = _parse(await _readManifest(uri), channel, architecture);
+        final update = _parse(
+          jsonDecode(utf8.decode(await fetchGitHubFile(uri))),
+          channel,
+          architecture,
+        );
         return update.versionCode > installedVersionCode ? update : null;
       } catch (error) {
         failure = error;
@@ -72,29 +70,6 @@ class GitHubAppUpdateClient {
     uri,
     for (final mirror in mirrors) Uri.parse('$mirror/$uri'),
   ];
-
-  Future<Object?> _readManifest(Uri uri) async {
-    const timeout = Duration(seconds: 8);
-    final client = HttpClient()..connectionTimeout = timeout;
-    try {
-      final request = await client.getUrl(uri).timeout(timeout);
-      request.headers.set(HttpHeaders.cacheControlHeader, 'no-cache');
-      final response = await request.close().timeout(timeout);
-      if (response.statusCode != HttpStatus.ok) {
-        throw HttpException('HTTP ${response.statusCode}', uri: uri);
-      }
-      final bytes = <int>[];
-      await for (final chunk in response.timeout(timeout)) {
-        if (bytes.length + chunk.length > 64 * 1024) {
-          throw const FormatException('Update manifest is too large');
-        }
-        bytes.addAll(chunk);
-      }
-      return jsonDecode(utf8.decode(bytes));
-    } finally {
-      client.close(force: true);
-    }
-  }
 
   GitHubAppUpdate _parse(
     Object? data,
