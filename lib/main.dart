@@ -10,9 +10,12 @@ import 'l10n/l10n.dart';
 import 'pages/app_store_page.dart';
 import 'pages/home_page.dart';
 import 'pages/mrp_player_page.dart';
+import 'services/error_log.dart';
 import 'services/theme_settings.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  ErrorLog.instance.install();
   runApp(const MyApp());
 }
 

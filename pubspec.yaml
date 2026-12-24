@@ -45,6 +45,7 @@ dependencies:
   package_info_plus: ^10.2.2
   url_launcher: ^6.3.2
   flutter_markdown_plus: ^1.0.12
+  archive: ^4.8.0
 
 dev_dependencies:
   flutter_test:

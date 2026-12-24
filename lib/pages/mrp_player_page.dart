@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' show AppExitResponse;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import '../l10n/l10n.dart';
@@ -7,15 +8,18 @@ import '../models/keypad_mode.dart';
 import '../services/emulator_settings.dart';
 import '../services/emulator_runtime_config.dart';
 import '../services/engine_library.dart';
+import '../services/error_log.dart';
 import '../services/local_mrp_files.dart';
 import '../models/mrp_resolution.dart';
 import '../platform/android_screen_orientation.dart';
 import '../platform/android_vibration.dart';
+import '../skyengine/blank_screen_monitor.dart';
 import '../skyengine/skyengine_engine.dart';
 import '../skyengine/skyengine_motion_sensor.dart';
 import '../skyengine/skyengine_vibration.dart';
 import '../skyengine/skyengine_widget.dart';
 import '../widgets/virtual_joystick.dart';
+import 'error_log_page.dart';
 
 String runtimeMrpPathForWorkDir(String mrpPath, String workDir) {
   final normalizedMrpPath = mrpPath.replaceAll('\\', '/');
@@ -176,7 +180,9 @@ class _MrpPlayerPageState extends State<MrpPlayerPage>
   static const double _landscapeKeypadColumnGap = 6;
   static const double _landscapeKeypadMinWidth = 120;
   static const double _landscapeKeypadMaxWidth = 170;
+  static const Duration _earlyExitLimit = Duration(seconds: 5);
   SkyEngineEngine? _engine;
+  Timer? _blankScreenTimer;
   final FocusNode _keyboardFocusNode = FocusNode();
   final SkyEngineVibrationController _vmrpVibration =
       SkyEngineVibrationController(
@@ -188,6 +194,7 @@ class _MrpPlayerPageState extends State<MrpPlayerPage>
   String? _error;
   bool _exiting = false;
   bool _disposedEngine = false;
+  bool _editDialogOpen = false;
   bool _isFullscreen = false;
   late MrpResolution _currentResolution;
   late final String _title;
@@ -292,6 +299,17 @@ class _MrpPlayerPageState extends State<MrpPlayerPage>
       '${dnsMap == null || dnsMap.isEmpty ? '(empty)' : dnsMap}',
     );
 
+    await ErrorLog.instance.beginRun({
+      'mrp': _title,
+      'path': widget.mrpPath,
+      'resolution': _currentResolution.label,
+      'memory': '${EmulatorSettings.instance.memoryMb} MB',
+    });
+    if (!mounted || _disposedEngine) {
+      ErrorLog.instance.endRun();
+      return;
+    }
+
     final engine = SkyEngineEngine(
       screenWidth: _currentResolution.width,
       screenHeight: _currentResolution.height,
@@ -304,9 +322,7 @@ class _MrpPlayerPageState extends State<MrpPlayerPage>
     final initRet = engine.init();
     debugPrint('[VMRP] init() returned $initRet');
     if (initRet != 0) {
-      unawaited(_setHardwareKeyCapture(false));
-      setState(() => _error = 'Engine init failed: ${engine.lastError}');
-      engine.dispose();
+      _failStart(engine, 'Engine init failed: ${engine.lastError}');
       return;
     }
 
@@ -331,11 +347,7 @@ class _MrpPlayerPageState extends State<MrpPlayerPage>
 
     final imageModeRet = engine.setImageProcessingMode(_imageProcessingMode);
     if (imageModeRet != 0) {
-      unawaited(_setHardwareKeyCapture(false));
-      setState(
-        () => _error = 'Set image processing failed: ${engine.lastError}',
-      );
-      engine.dispose();
+      _failStart(engine, 'Set image processing failed: ${engine.lastError}');
       return;
     }
 
@@ -346,9 +358,7 @@ class _MrpPlayerPageState extends State<MrpPlayerPage>
     );
     debugPrint('[VMRP] start() returned $startRet');
     if (startRet != 0) {
-      unawaited(_setHardwareKeyCapture(false));
-      setState(() => _error = 'Engine start failed: ${engine.lastError}');
-      engine.dispose();
+      _failStart(engine, 'Engine start failed: ${engine.lastError}');
       return;
     }
 
@@ -362,8 +372,10 @@ class _MrpPlayerPageState extends State<MrpPlayerPage>
         unawaited(_handleVmrpVibrationRequest(request));
       }
     });
+    final runTime = Stopwatch()..start();
     engine.onExit.listen((_) {
       if (identical(_engine, engine)) {
+        _reportExit(engine, runTime.elapsed);
         _closePlayer();
       }
     });
@@ -378,6 +390,7 @@ class _MrpPlayerPageState extends State<MrpPlayerPage>
       }
     });
     setState(() => _engine = engine);
+    _watchBlankScreen(engine);
     unawaited(
       AndroidScreenOrientation.setVmrpRotation(
         engine.screenRotation,
@@ -389,6 +402,61 @@ class _MrpPlayerPageState extends State<MrpPlayerPage>
       unawaited(_cancelVmrpVibration());
     }
     _keyboardFocusNode.requestFocus();
+  }
+
+  void _failStart(SkyEngineEngine engine, String message) {
+    unawaited(ErrorLog.instance.record(ErrorLogKind.start, message));
+    ErrorLog.instance.endRun();
+    unawaited(_setHardwareKeyCapture(false));
+    setState(() => _error = message);
+    engine.dispose();
+  }
+
+  void _reportExit(SkyEngineEngine engine, Duration runTime) {
+    final error = engine.runtimeError;
+    if (error != null) {
+      unawaited(
+        ErrorLog.instance.record(
+          ErrorLogKind.engine,
+          '$error\n(after ${runTime.inSeconds} s)',
+        ),
+      );
+      showErrorLogSaved(context, context.l10n.mrpCrashedLogSaved);
+    } else if (runTime < _earlyExitLimit) {
+      // The user may just have closed it, so this is not worth a message.
+      unawaited(
+        ErrorLog.instance.record(
+          ErrorLogKind.earlyExit,
+          'The MRP exited ${runTime.inMilliseconds} ms after it was started',
+        ),
+      );
+    }
+  }
+
+  void _watchBlankScreen(SkyEngineEngine engine) {
+    final monitor = BlankScreenMonitor();
+    var updates = 0;
+    engine.onScreenUpdate.listen((_) => updates++);
+    _blankScreenTimer?.cancel();
+    _blankScreenTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      final screen = _appInForeground && !_editDialogOpen
+          ? engine.getScreenRGBA()
+          : null;
+      if (screen == null) return;
+      final color = monitor.sample(screen);
+      if (color == null) return;
+      timer.cancel();
+      unawaited(
+        ErrorLog.instance.record(
+          ErrorLogKind.blankScreen,
+          'The screen has only shown '
+          '#${color.toRadixString(16).padLeft(6, '0')} for '
+          '${BlankScreenMonitor.threshold} s\n'
+          '(${timer.tick} s after start, $updates screen updates, '
+          'last error: ${engine.lastError})',
+        ),
+      );
+    });
   }
 
   bool _isLandscapeRotation(SkyEngineEngine engine, int rotation) {
@@ -431,12 +499,14 @@ class _MrpPlayerPageState extends State<MrpPlayerPage>
     switch (state) {
       case AppLifecycleState.resumed:
         _appInForeground = true;
+        ErrorLog.instance.resumeRun();
         engine?.resume();
       case AppLifecycleState.hidden:
       case AppLifecycleState.paused:
       case AppLifecycleState.detached:
         _appInForeground = false;
         engine?.pause();
+        ErrorLog.instance.suspendRun();
         unawaited(_cancelVmrpVibration());
       case AppLifecycleState.inactive:
         // Android emits inactive briefly while opening system UI. Keep the VM
@@ -444,6 +514,13 @@ class _MrpPlayerPageState extends State<MrpPlayerPage>
         // do not interrupt a running MRP.
         break;
     }
+  }
+
+  @override
+  Future<AppExitResponse> didRequestAppExit() async {
+    // Closing the desktop window ends the process without disposing the page.
+    ErrorLog.instance.endRun();
+    return AppExitResponse.exit;
   }
 
   Future<void> _handleHardwareKeyCall(MethodCall call) async {
@@ -640,11 +717,13 @@ class _MrpPlayerPageState extends State<MrpPlayerPage>
     if (!mounted || _disposedEngine) {
       return;
     }
+    _editDialogOpen = true;
     final result = await showDialog<String>(
       context: context,
       builder: (_) =>
           _EditTextDialog(initialText: _engine?.getEditText() ?? ''),
     );
+    _editDialogOpen = false;
 
     if (mounted && !_disposedEngine) {
       unawaited(_setHardwareKeyCapture(true));
@@ -700,18 +779,22 @@ class _MrpPlayerPageState extends State<MrpPlayerPage>
     unawaited(_setHardwareKeyCapture(false));
     unawaited(AndroidScreenOrientation.clearVmrpRotation());
     _releasePressedKeyboardKeys();
+    _blankScreenTimer?.cancel();
     final engine = _engine;
     _engine = null;
     engine?.dispose();
+    ErrorLog.instance.endRun();
   }
 
   void _disposeCurrentEngineForRestart() {
     unawaited(_cancelVmrpVibration());
     unawaited(_setHardwareKeyCapture(false));
     _releasePressedKeyboardKeys();
+    _blankScreenTimer?.cancel();
     final engine = _engine;
     _engine = null;
     engine?.dispose();
+    ErrorLog.instance.endRun();
   }
 
   void _handleMenuAction(_PlayerMenuAction action) {

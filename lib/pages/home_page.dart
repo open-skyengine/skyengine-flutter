@@ -13,11 +13,13 @@ import '../platform/android_mrp_open.dart';
 import '../services/app_store_api.dart';
 import '../services/emulator_settings.dart';
 import '../services/emulator_update_checker.dart';
+import '../services/error_log.dart';
 import '../services/github_app_update.dart';
 import '../services/local_mrp_database.dart';
 import '../services/local_mrp_files.dart';
 import '../services/theme_settings.dart';
 import '../widgets/engine_update_dialog.dart';
+import 'error_log_page.dart';
 import 'settings_page.dart';
 
 typedef AppStoreRunMrp = void Function(String path, {String? resolution});
@@ -131,9 +133,17 @@ class _HomePageState extends State<HomePage> {
     );
     _themeSettings.addListener(_onThemeSettingsChanged);
     _loadMrpFiles();
+    unawaited(_reportPreviousCrash());
     _mrpOpenSubscription = widget.openMrpStreamProvider().listen(
       _openImportedMrp,
     );
+  }
+
+  Future<void> _reportPreviousCrash() async {
+    final entry = await ErrorLog.instance.recoverPreviousRun();
+    if (entry != null && mounted) {
+      showErrorLogSaved(context, context.l10n.previousCrashLogSaved);
+    }
   }
 
   Future<void> _loadMrpFiles() async {

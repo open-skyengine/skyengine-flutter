@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
+import android.content.ClipData
 import android.content.res.AssetManager
 import android.content.Context
 import android.content.Intent
@@ -77,6 +78,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        CrashDiagnostics.install(applicationContext)
         super.onCreate(savedInstanceState)
         disableFlutterViewFocusHighlight()
     }
@@ -215,6 +217,53 @@ class MainActivity : FlutterActivity() {
                         result.success(null)
                     }
                     else -> result.notImplemented()
+                }
+            }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, DIAGNOSTICS_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    METHOD_GET_LAST_EXIT -> {
+                        val after = (call.arguments as? Number)?.toLong() ?: 0L
+                        // The trace of an unresponsive app can be several megabytes.
+                        Thread {
+                            try {
+                                val exit = CrashDiagnostics.lastExit(applicationContext, after)
+                                runOnUiThread { result.success(exit) }
+                            } catch (error: Exception) {
+                                runOnUiThread {
+                                    result.error(
+                                        ERROR_DIAGNOSTICS_FAILED,
+                                        error.message ?: error.javaClass.simpleName,
+                                        error.javaClass.name,
+                                    )
+                                }
+                            }
+                        }.start()
+                    }
+                    METHOD_GET_DEVICE_INFO -> result.success(CrashDiagnostics.deviceInfo())
+                    else -> result.notImplemented()
+                }
+            }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, FILE_SHARE_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                if (call.method != METHOD_SHARE_FILE) {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                try {
+                    shareFile(
+                        File(requireNotNull(call.argument<String>("path"))),
+                        requireNotNull(call.argument<String>("mimeType")),
+                    )
+                    result.success(null)
+                } catch (error: Exception) {
+                    result.error(
+                        ERROR_SHARE_FAILED,
+                        error.message ?: error.javaClass.simpleName,
+                        error.javaClass.name,
+                    )
                 }
             }
 
@@ -728,6 +777,18 @@ class MainActivity : FlutterActivity() {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         startActivity(intent)
+    }
+
+    private fun shareFile(file: File, mimeType: String) {
+        val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = mimeType
+            putExtra(Intent.EXTRA_STREAM, uri)
+            // The chooser only passes on the read permission of the clip data.
+            clipData = ClipData.newRawUri(file.name, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivity(Intent.createChooser(intent, null))
     }
 
     private fun showUpdateDownloadProgress(downloadedBytes: Long, totalBytes: Long) {
@@ -1289,6 +1350,13 @@ class MainActivity : FlutterActivity() {
         const val METHOD_OPEN_MRP = "openMrp"
         const val ARG_MRP_PATH = "path"
         const val ARG_RESOLUTION = "resolution"
+        const val DIAGNOSTICS_CHANNEL = "skyengine/diagnostics"
+        const val METHOD_GET_LAST_EXIT = "getLastExit"
+        const val METHOD_GET_DEVICE_INFO = "getDeviceInfo"
+        const val ERROR_DIAGNOSTICS_FAILED = "DIAGNOSTICS_FAILED"
+        const val FILE_SHARE_CHANNEL = "skyengine/file_share"
+        const val METHOD_SHARE_FILE = "shareFile"
+        const val ERROR_SHARE_FAILED = "SHARE_FAILED"
         const val MYTHROAD_ASSETS_CHANNEL = "skyengine/mythroad_assets"
         const val METHOD_ENSURE_SYSTEM = "ensureSystem"
         const val ARG_MYTHROAD_DIR = "mythroadDir"

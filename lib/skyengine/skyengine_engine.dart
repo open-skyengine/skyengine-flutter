@@ -79,6 +79,13 @@ class SkyEngineScreenGeometry {
 }
 
 class SkyEngineEngine {
+  /// Left behind by input that arrived when the MRP could not take it. These do
+  /// not stop the engine, but they stay readable after it exits.
+  static const _rejectedInputErrors = {
+    'SkyEngine runtime is not running',
+    'SkyEngine motion input is not active',
+  };
+
   static const Duration _statePollInterval = Duration(milliseconds: 16);
 
   SkyEngineBindings? _bindings;
@@ -108,6 +115,9 @@ class SkyEngineEngine {
   bool _disposed = false;
   bool _editRequestActive = false;
   String? lastError;
+
+  /// Why the engine stopped, or null when the MRP exited by itself.
+  String? runtimeError;
 
   final StreamController<void> _onScreenUpdate = StreamController.broadcast();
   Stream<void> get onScreenUpdate => _onScreenUpdate.stream;
@@ -477,10 +487,6 @@ class SkyEngineEngine {
   void _checkState() {
     if (_bindings == null || _paused) return;
     if (_bindings!.isRunning() == 0) {
-      final nativeError = _bindings!.readLastError();
-      if (nativeError != null) {
-        lastError = 'SkyEngine runtime stopped: $nativeError';
-      }
       _markExited();
       return;
     }
@@ -624,6 +630,11 @@ class SkyEngineEngine {
 
   void _markExited() {
     if (!_running) return;
+    final nativeError = _bindings?.readLastError();
+    if (nativeError != null && !_rejectedInputErrors.contains(nativeError)) {
+      runtimeError = nativeError;
+      lastError = 'SkyEngine runtime stopped: $nativeError';
+    }
     _statePollTimer?.cancel();
     _statePollTimer = null;
     _running = false;

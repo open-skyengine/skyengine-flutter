@@ -187,6 +187,54 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get errorLogs => '错误日志';
+
+  @override
+  String get errorLogsDescription => '闪退、黑屏等异常的记录，仅保存在本机';
+
+  @override
+  String get errorLogsEmpty => '没有错误日志';
+
+  @override
+  String get errorLogCopied => '错误日志已复制，可粘贴到问题反馈中';
+
+  @override
+  String get errorLogKindEngine => '运行出错';
+
+  @override
+  String get errorLogKindStart => '启动失败';
+
+  @override
+  String get errorLogKindEarlyExit => '启动后很快退出';
+
+  @override
+  String get errorLogKindBlankScreen => '画面长时间为单一颜色';
+
+  @override
+  String get errorLogKindProcess => '模拟器闪退';
+
+  @override
+  String get errorLogKindApp => '界面异常';
+
+  @override
+  String get mrpCrashedLogSaved => '应用异常退出，已保存错误日志';
+
+  @override
+  String get previousCrashLogSaved => '模拟器上次异常退出，已保存错误日志';
+
+  @override
+  String get view => '查看';
+
+  @override
+  String get shareErrorLog => '分享日志和 MRP（zip）';
+
+  @override
+  String get errorLogMrpMissing => 'MRP 文件已不存在，zip 中只有日志';
+
+  @override
+  String get errorLogShareFailed => '分享错误日志失败';
+
+  @override
   String get enableNotifications => '开启通知';
 
   @override

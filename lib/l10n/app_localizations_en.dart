@@ -191,6 +191,58 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get errorLogs => 'Error logs';
+
+  @override
+  String get errorLogsDescription =>
+      'Crashes, blank screens and other errors, kept on this device only';
+
+  @override
+  String get errorLogsEmpty => 'No error logs';
+
+  @override
+  String get errorLogCopied => 'Error log copied. Paste it into your feedback';
+
+  @override
+  String get errorLogKindEngine => 'App error';
+
+  @override
+  String get errorLogKindStart => 'Failed to start';
+
+  @override
+  String get errorLogKindEarlyExit => 'Exited right after starting';
+
+  @override
+  String get errorLogKindBlankScreen => 'Screen stuck on a single color';
+
+  @override
+  String get errorLogKindProcess => 'Emulator crashed';
+
+  @override
+  String get errorLogKindApp => 'Interface error';
+
+  @override
+  String get mrpCrashedLogSaved =>
+      'The app stopped unexpectedly. An error log was saved';
+
+  @override
+  String get previousCrashLogSaved =>
+      'The emulator stopped unexpectedly last time. An error log was saved';
+
+  @override
+  String get view => 'View';
+
+  @override
+  String get shareErrorLog => 'Share log and MRP (zip)';
+
+  @override
+  String get errorLogMrpMissing =>
+      'The MRP file no longer exists, so the zip only has the log';
+
+  @override
+  String get errorLogShareFailed => 'Failed to share the error log';
+
+  @override
   String get enableNotifications => 'Enable notifications';
 
   @override

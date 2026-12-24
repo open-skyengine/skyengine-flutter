@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../l10n/l10n.dart';
 import 'changelog_page.dart';
 import 'debug_page.dart';
+import 'error_log_page.dart';
 
 typedef AppVersionLoader = Future<String> Function();
 typedef ExternalUrlLauncher = Future<bool> Function(Uri uri);
@@ -153,6 +154,17 @@ class _AboutPageState extends State<AboutPage> {
             onTap: checkingForUpdate || widget.onCheckForUpdate == null
                 ? null
                 : () => unawaited(_checkForUpdate()),
+          ),
+          ListTile(
+            leading: const Icon(Icons.report_problem_outlined),
+            title: Text(l10n.errorLogs),
+            subtitle: Text(l10n.errorLogsDescription),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const ErrorLogPage()));
+            },
           ),
           ListTile(
             leading: const Icon(Icons.feedback_outlined),

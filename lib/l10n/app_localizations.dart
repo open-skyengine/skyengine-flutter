@@ -425,6 +425,102 @@ abstract class AppLocalizations {
   /// **'{version} (downloaded)'**
   String engineVersionDownloaded(String version);
 
+  /// No description provided for @errorLogs.
+  ///
+  /// In en, this message translates to:
+  /// **'Error logs'**
+  String get errorLogs;
+
+  /// No description provided for @errorLogsDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Crashes, blank screens and other errors, kept on this device only'**
+  String get errorLogsDescription;
+
+  /// No description provided for @errorLogsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No error logs'**
+  String get errorLogsEmpty;
+
+  /// No description provided for @errorLogCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Error log copied. Paste it into your feedback'**
+  String get errorLogCopied;
+
+  /// No description provided for @errorLogKindEngine.
+  ///
+  /// In en, this message translates to:
+  /// **'App error'**
+  String get errorLogKindEngine;
+
+  /// No description provided for @errorLogKindStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to start'**
+  String get errorLogKindStart;
+
+  /// No description provided for @errorLogKindEarlyExit.
+  ///
+  /// In en, this message translates to:
+  /// **'Exited right after starting'**
+  String get errorLogKindEarlyExit;
+
+  /// No description provided for @errorLogKindBlankScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Screen stuck on a single color'**
+  String get errorLogKindBlankScreen;
+
+  /// No description provided for @errorLogKindProcess.
+  ///
+  /// In en, this message translates to:
+  /// **'Emulator crashed'**
+  String get errorLogKindProcess;
+
+  /// No description provided for @errorLogKindApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Interface error'**
+  String get errorLogKindApp;
+
+  /// No description provided for @mrpCrashedLogSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'The app stopped unexpectedly. An error log was saved'**
+  String get mrpCrashedLogSaved;
+
+  /// No description provided for @previousCrashLogSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'The emulator stopped unexpectedly last time. An error log was saved'**
+  String get previousCrashLogSaved;
+
+  /// No description provided for @view.
+  ///
+  /// In en, this message translates to:
+  /// **'View'**
+  String get view;
+
+  /// No description provided for @shareErrorLog.
+  ///
+  /// In en, this message translates to:
+  /// **'Share log and MRP (zip)'**
+  String get shareErrorLog;
+
+  /// No description provided for @errorLogMrpMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'The MRP file no longer exists, so the zip only has the log'**
+  String get errorLogMrpMissing;
+
+  /// No description provided for @errorLogShareFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to share the error log'**
+  String get errorLogShareFailed;
+
   /// No description provided for @enableNotifications.
   ///
   /// In en, this message translates to:
