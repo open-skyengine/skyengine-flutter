@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:ui' show AppExitResponse;
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+
 import '../l10n/l10n.dart';
 import '../models/keypad_mode.dart';
 import '../services/emulator_settings.dart';
@@ -183,6 +185,7 @@ class _MrpPlayerPageState extends State<MrpPlayerPage>
   static const Duration _earlyExitLimit = Duration(seconds: 5);
   SkyEngineEngine? _engine;
   Timer? _blankScreenTimer;
+  Timer? _relatedMrpTimer;
   final FocusNode _keyboardFocusNode = FocusNode();
   final SkyEngineVibrationController _engineVibration =
       SkyEngineVibrationController(
@@ -391,6 +394,7 @@ class _MrpPlayerPageState extends State<MrpPlayerPage>
     });
     setState(() => _engine = engine);
     _watchBlankScreen(engine);
+    _watchRelatedMrps(engine);
     unawaited(
       AndroidScreenOrientation.setEngineRotation(
         engine.screenRotation,
@@ -405,6 +409,7 @@ class _MrpPlayerPageState extends State<MrpPlayerPage>
   }
 
   void _failStart(SkyEngineEngine engine, String message) {
+    _syncRelatedMrps(engine);
     unawaited(ErrorLog.instance.record(ErrorLogKind.start, message));
     ErrorLog.instance.endRun();
     unawaited(_setHardwareKeyCapture(false));
@@ -413,6 +418,7 @@ class _MrpPlayerPageState extends State<MrpPlayerPage>
   }
 
   void _reportExit(SkyEngineEngine engine, Duration runTime) {
+    _syncRelatedMrps(engine);
     final error = engine.runtimeError;
     if (error != null) {
       unawaited(
@@ -446,6 +452,7 @@ class _MrpPlayerPageState extends State<MrpPlayerPage>
       final color = monitor.sample(screen);
       if (color == null) return;
       timer.cancel();
+      _syncRelatedMrps(engine);
       unawaited(
         ErrorLog.instance.record(
           ErrorLogKind.blankScreen,
@@ -457,6 +464,21 @@ class _MrpPlayerPageState extends State<MrpPlayerPage>
         ),
       );
     });
+  }
+
+  /// MRPs start each other, so the one that fails may not be the one that was
+  /// started. The engine is asked often, so that a crash report still has the
+  /// MRP that was started just before.
+  void _watchRelatedMrps(SkyEngineEngine engine) {
+    _relatedMrpTimer?.cancel();
+    _relatedMrpTimer = Timer.periodic(
+      const Duration(milliseconds: 500),
+      (_) => _syncRelatedMrps(engine),
+    );
+  }
+
+  void _syncRelatedMrps(SkyEngineEngine engine) {
+    ErrorLog.instance.updateRelatedMrps(engine.packages);
   }
 
   bool _isLandscapeRotation(SkyEngineEngine engine, int rotation) {
@@ -780,6 +802,7 @@ class _MrpPlayerPageState extends State<MrpPlayerPage>
     unawaited(AndroidScreenOrientation.clearEngineRotation());
     _releasePressedKeyboardKeys();
     _blankScreenTimer?.cancel();
+    _relatedMrpTimer?.cancel();
     final engine = _engine;
     _engine = null;
     engine?.dispose();
@@ -791,6 +814,7 @@ class _MrpPlayerPageState extends State<MrpPlayerPage>
     unawaited(_setHardwareKeyCapture(false));
     _releasePressedKeyboardKeys();
     _blankScreenTimer?.cancel();
+    _relatedMrpTimer?.cancel();
     final engine = _engine;
     _engine = null;
     engine?.dispose();

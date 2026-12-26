@@ -87,7 +87,7 @@
   "previousCrashLogSaved": "The emulator stopped unexpectedly last time. An error log was saved",
   "view": "View",
   "shareErrorLog": "Share log and MRP (zip)",
-  "errorLogMrpMissing": "The MRP file no longer exists, so the zip only has the log",
+  "errorLogMrpMissing": "Some MRP files no longer exist, so they are missing from the zip",
   "errorLogShareFailed": "Failed to share the error log",
   "enableNotifications": "Enable notifications",
   "enterFullscreen": "Enter fullscreen",

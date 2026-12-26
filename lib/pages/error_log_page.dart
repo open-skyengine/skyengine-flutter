@@ -39,7 +39,7 @@ Future<void> _share(
   String? message;
   try {
     final package = await ErrorLogPackage.create(entry);
-    if (entry.mrpPath != null && !package.includesMrp) {
+    if (package.missingMrps.isNotEmpty) {
       message = l10n.errorLogMrpMissing;
     }
     await sharer(package);

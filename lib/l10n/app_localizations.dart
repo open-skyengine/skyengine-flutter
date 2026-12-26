@@ -512,7 +512,7 @@ abstract class AppLocalizations {
   /// No description provided for @errorLogMrpMissing.
   ///
   /// In en, this message translates to:
-  /// **'The MRP file no longer exists, so the zip only has the log'**
+  /// **'Some MRP files no longer exist, so they are missing from the zip'**
   String get errorLogMrpMissing;
 
   /// No description provided for @errorLogShareFailed.

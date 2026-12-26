@@ -38,6 +38,66 @@ void main() {
     );
   });
 
+  test('packs the MRPs that the running MRP started or read', () async {
+    final sep = Platform.pathSeparator;
+    final main = File('${root.path}${sep}main.mrp');
+    final child = File('${root.path}${sep}sub${sep}child.mrp');
+    final data = File('${root.path}${sep}data.mrp');
+    await child.create(recursive: true);
+    await main.writeAsBytes([1]);
+    await child.writeAsBytes([2]);
+    await data.writeAsBytes([3]);
+    final related = [child.path, '${root.path}${sep}gone.mrp', data.path];
+    final log = ErrorLogEntry(
+      file: File('1-engine.log'),
+      time: DateTime(2026, 12, 24, 9, 8, 7),
+      kind: ErrorLogKind.engine,
+      content:
+          'mrp: 测试\npath: ${main.path}\nrelated: ${related.join(' | ')}\n\n',
+    );
+
+    final package = await ErrorLogPackage.create(log);
+
+    expect(package.includesMrp, isTrue);
+    expect(package.missingMrps, ['${root.path}${sep}gone.mrp']);
+    expect(package.name, 'skyengine-main-20261224-090807.zip');
+    final archive = ZipDecoder().decodeBytes(package.bytes);
+    expect(archive.map((it) => it.name), [
+      'error.log',
+      'main.mrp',
+      'child.mrp',
+      'data.mrp',
+    ]);
+    expect(archive.findFile('child.mrp')!.content, [2]);
+  });
+
+  test('gives same-named MRPs different names in the zip', () async {
+    final sep = Platform.pathSeparator;
+    final a = File('${root.path}${sep}a${sep}game.mrp');
+    final b = File('${root.path}${sep}b${sep}game.mrp');
+    await a.create(recursive: true);
+    await b.create(recursive: true);
+    await a.writeAsBytes([1]);
+    await b.writeAsBytes([2]);
+    final log = ErrorLogEntry(
+      file: File('1-engine.log'),
+      time: DateTime(2026),
+      kind: ErrorLogKind.engine,
+      content: 'path: ${a.path}\nrelated: ${b.path}\n\n',
+    );
+
+    final package = await ErrorLogPackage.create(log);
+
+    expect(package.name, 'skyengine-game-20260101-000000.zip');
+    final archive = ZipDecoder().decodeBytes(package.bytes);
+    expect(archive.map((it) => it.name), [
+      'error.log',
+      'game.mrp',
+      'game (2).mrp',
+    ]);
+    expect(archive.findFile('game (2).mrp')!.content, [2]);
+  });
+
   test('packs only the log when the MRP was deleted', () async {
     final package = await ErrorLogPackage.create(
       entry('${root.path}${Platform.pathSeparator}gone.mrp'),

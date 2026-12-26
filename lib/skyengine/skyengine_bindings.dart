@@ -1,5 +1,6 @@
 import 'dart:ffi';
 import 'dart:io';
+
 import 'package:ffi/ffi.dart';
 
 typedef SkyEngineApiInitC = Int32 Function(Int32, Int32);
@@ -14,10 +15,16 @@ typedef SkyEngineApiSetDeviceDateDart = int Function(Pointer<Utf8>);
 typedef SkyEngineApiSetWorkDirC = Int32 Function(Pointer<Utf8>);
 typedef SkyEngineApiSetWorkDirDart = int Function(Pointer<Utf8>);
 
-typedef SkyEngineApiStartC =
-    Int32 Function(Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
-typedef SkyEngineApiStartDart =
-    int Function(Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
+typedef SkyEngineApiStartC = Int32 Function(
+  Pointer<Utf8>,
+  Pointer<Utf8>,
+  Pointer<Utf8>,
+);
+typedef SkyEngineApiStartDart = int Function(
+  Pointer<Utf8>,
+  Pointer<Utf8>,
+  Pointer<Utf8>,
+);
 
 typedef SkyEngineApiSetDnsMapC = Int32 Function(Pointer<Utf8>);
 typedef SkyEngineApiSetDnsMapDart = int Function(Pointer<Utf8>);
@@ -104,6 +111,9 @@ typedef SkyEngineApiCancelEditDart = int Function();
 typedef SkyEngineApiLastErrorC = Pointer<Utf8> Function();
 typedef SkyEngineApiLastErrorDart = Pointer<Utf8> Function();
 
+typedef SkyEngineApiGetPackagesC = Pointer<Utf8> Function();
+typedef SkyEngineApiGetPackagesDart = Pointer<Utf8> Function();
+
 class SkyEngineBindings {
   late final DynamicLibrary _lib;
 
@@ -141,6 +151,7 @@ class SkyEngineBindings {
   late final SkyEngineApiSetEditTextDart setEditText;
   late final SkyEngineApiCancelEditDart cancelEdit;
   SkyEngineApiLastErrorDart? lastError;
+  SkyEngineApiGetPackagesDart? getPackages;
 
   /// Opens the library at [libraryPath], or the one packaged with the app.
   SkyEngineBindings({String? libraryPath}) {
@@ -326,6 +337,16 @@ class SkyEngineBindings {
     } catch (_) {
       lastError = null;
     }
+    try {
+      getPackages = _lib
+          .lookupFunction<
+            SkyEngineApiGetPackagesC,
+            SkyEngineApiGetPackagesDart
+          >('skyengine_api_get_packages');
+    } catch (_) {
+      // Older native libraries only know the MRP that the host started.
+      getPackages = null;
+    }
   }
 
   String? readLastError() {
@@ -335,5 +356,19 @@ class SkyEngineBindings {
     if (pointer == nullptr) return null;
     final message = pointer.toDartString().trim();
     return message.isEmpty ? null : message;
+  }
+
+  /// Every MRP that the running application has run or read, or an empty list
+  /// when the native library cannot tell.
+  List<String> readPackages() {
+    final getter = getPackages;
+    if (getter == null) return const [];
+    final pointer = getter();
+    if (pointer == nullptr) return const [];
+    return pointer
+        .toDartString()
+        .split('\n')
+        .where((it) => it.isNotEmpty)
+        .toList();
   }
 }

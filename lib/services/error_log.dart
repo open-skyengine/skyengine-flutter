@@ -18,6 +18,9 @@ const _maxRecentLines = 200;
 const _maxEntries = 20;
 const _maxAppErrorsPerRun = 5;
 
+/// Never part of a file name on Windows and rarely on other systems.
+const _relatedSeparator = ' | ';
+
 const _runFileName = 'running.json';
 const _lastExitFileName = 'last_exit';
 
@@ -59,6 +62,10 @@ class ErrorLogEntry {
 
   String? get mrpPath => _field('path');
 
+  /// Other MRPs that the MRP started or read files from.
+  List<String> get relatedMrpPaths =>
+      _field('related')?.split(_relatedSeparator) ?? const [];
+
   String? _field(String name) => RegExp(
     '^$name: (.+)\$',
     multiLine: true,
@@ -85,6 +92,7 @@ class ErrorLog {
   Future<ErrorLogEntry?>? _recovery;
   Map<String, String>? _run;
   File? _runFile;
+  bool _runMarked = false;
 
   /// Starts collecting uncaught errors and the lines printed by [debugPrint].
   void install() {
@@ -142,8 +150,11 @@ class ErrorLog {
   void resumeRun() {
     final run = _run;
     if (run == null) return;
+    final file = _runFile;
+    if (file == null) return;
     try {
-      _runFile?.writeAsStringSync(jsonEncode(run), flush: true);
+      file.writeAsStringSync(jsonEncode(run), flush: true);
+      _runMarked = true;
     } on FileSystemException catch (error) {
       debugPrint('Failed to mark the running MRP: $error');
     }
@@ -152,6 +163,7 @@ class ErrorLog {
   /// The system may kill the app in the background at any time, which is not an
   /// error.
   void suspendRun() {
+    _runMarked = false;
     try {
       final file = _runFile;
       if (file != null && file.existsSync()) file.deleteSync();
@@ -163,6 +175,28 @@ class ErrorLog {
   void endRun() {
     suspendRun();
     _run = null;
+  }
+
+  /// Records the MRPs that the running MRP has run or read, given by
+  /// [packages]. They are marked right away, so that a report about a crash
+  /// that follows still has them.
+  void updateRelatedMrps(List<String> packages) {
+    final run = _run;
+    if (run == null) return;
+    final path = run['path'];
+    final seen = {if (path != null) _comparablePath(path)};
+    final related = [
+      for (final package in packages)
+        if (seen.add(_comparablePath(package))) package,
+    ].join(_relatedSeparator);
+    if (related == (run['related'] ?? '')) return;
+    run['related'] = related;
+    if (_runMarked) resumeRun();
+  }
+
+  static String _comparablePath(String path) {
+    final normalized = path.replaceAll('\\', '/');
+    return Platform.isWindows ? normalized.toLowerCase() : normalized;
   }
 
   /// Reports how the previous process ended, or null when that was normal.
@@ -287,9 +321,8 @@ class ErrorLog {
     if (!await directory.exists()) return [];
     final entries = <ErrorLogEntry>[];
     await for (final file in directory.list()) {
-      final match = RegExp(
-        r'^(\d+)-(\w+)\.log$',
-      ).firstMatch(file.uri.pathSegments.last);
+      final match = RegExp(r'^(\d+)-(\w+)\.log$')
+          .firstMatch(file.uri.pathSegments.last);
       final kind = ErrorLogKind.values.asNameMap()[match?.group(2)];
       if (file is! File || match == null || kind == null) continue;
       entries.add(
@@ -334,7 +367,8 @@ class ErrorLog {
       'engine':
           '${engine.version} (${engine.versionCode}, '
           '${engine.installed == null ? 'bundled' : 'downloaded'})',
-      'system': await AndroidExitInfo.deviceInfo() ??
+      'system':
+          await AndroidExitInfo.deviceInfo() ??
           '${Platform.operatingSystem} ${Platform.operatingSystemVersion}',
       'abi': '${Abi.current()}',
     };

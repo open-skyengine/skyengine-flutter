@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:ffi';
 import 'dart:typed_data';
+
 import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
+
 import 'skyengine_audio_player.dart';
 import 'skyengine_bindings.dart';
 import 'skyengine_motion_sensor.dart';
@@ -436,6 +438,18 @@ class SkyEngineEngine {
     if (_bindings == null) return '';
     final text = _bindings!.getEditText();
     return text == nullptr ? '' : text.toDartString();
+  }
+
+  /// The MRPs that the started MRP has run or read so far, itself first. MRPs
+  /// start each other and read each other's files. Empty when the native
+  /// library is too old to tell.
+  List<String> get packages {
+    try {
+      return _bindings?.readPackages() ?? const [];
+    } catch (e) {
+      lastError = 'Package query failed: $e';
+      return const [];
+    }
   }
 
   void confirmEdit(String text) {

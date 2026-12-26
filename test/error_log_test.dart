@@ -157,12 +157,59 @@ void main() {
     expect(await launch().recoverPreviousRun(), isNull);
   });
 
+  test('keeps the MRPs that the running MRP started or read', () async {
+    final log = launch();
+    await log.beginRun({...run, 'path': '/games/main.mrp'});
+    log.updateRelatedMrps([
+      '/games/main.mrp',
+      '/games/sub/child.mrp',
+      '/games/data.mrp',
+      '/games/sub/child.mrp',
+    ]);
+    final saving = log.record(ErrorLogKind.engine, 'ARM fault');
+    log.endRun();
+    await saving;
+
+    final entry = (await launch().entries()).single;
+    expect(entry.mrpPath, '/games/main.mrp');
+    expect(entry.relatedMrpPaths, ['/games/sub/child.mrp', '/games/data.mrp']);
+  });
+
+  test('a crash report has the MRPs of the crashed run', () async {
+    final log = launch();
+    await log.beginRun({...run, 'path': '/games/main.mrp'});
+    log
+      ..updateRelatedMrps(['/games/main.mrp', '/games/sub/child.mrp'])
+      ..suspendRun()
+      ..resumeRun();
+
+    final entry = await launch().recoverPreviousRun();
+    expect(entry?.kind, ErrorLogKind.process);
+    expect(entry?.relatedMrpPaths, ['/games/sub/child.mrp']);
+  });
+
+  test(
+    'MRPs opened while the app is in the background are not marked',
+    () async {
+      final log = launch();
+      await log.beginRun({...run, 'path': '/games/main.mrp'});
+      log
+        ..suspendRun()
+        ..updateRelatedMrps(['/games/sub/child.mrp']);
+      expect(await launch().recoverPreviousRun(), isNull);
+
+      log.resumeRun();
+      expect((await launch().recoverPreviousRun())?.relatedMrpPaths, [
+        '/games/sub/child.mrp',
+      ]);
+    },
+  );
+
   test('keeps the newest logs within the size of an issue', () async {
     await directory.create();
     for (var i = 1; i <= 25; i++) {
-      await File(
-        '${directory.path}${Platform.pathSeparator}$i-engine.log',
-      ).writeAsString('old $i');
+      await File('${directory.path}${Platform.pathSeparator}$i-engine.log')
+          .writeAsString('old $i');
     }
     final log = launch();
     await log.record(ErrorLogKind.engine, 'new', detail: 'x' * 200000);

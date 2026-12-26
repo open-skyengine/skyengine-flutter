@@ -11,7 +11,7 @@ import 'error_log.dart';
 
 typedef ErrorLogSharer = Future<void> Function(ErrorLogPackage package);
 
-/// A zip with an error log and the MRP that it is about.
+/// A zip with an error log and the MRPs that it is about.
 class ErrorLogPackage {
   final String name;
   final Uint8List bytes;
@@ -19,23 +19,40 @@ class ErrorLogPackage {
   /// False when the MRP has been deleted since, or when none was running.
   final bool includesMrp;
 
+  /// MRPs from the log that have been deleted since.
+  final List<String> missingMrps;
+
   const ErrorLogPackage({
     required this.name,
     required this.bytes,
     required this.includesMrp,
+    this.missingMrps = const [],
   });
 
   static Future<ErrorLogPackage> create(ErrorLogEntry entry) async {
     final archive = Archive()
       ..addFile(ArchiveFile.bytes('error.log', utf8.encode(entry.content)));
     final mrpPath = entry.mrpPath;
-    final mrp = mrpPath == null ? null : File(mrpPath);
-    final includesMrp = mrp != null && await mrp.exists();
+    final missingMrps = <String>[];
+    var includesMrp = false;
     var name = entry.kind.name;
-    if (includesMrp) {
-      final fileName = mrp.uri.pathSegments.last;
-      name = fileName.replaceFirst(RegExp(r'\.mrp$', caseSensitive: false), '');
+    // MRPs start each other and read each other's files, so the one that
+    // failed is often not the one that the user started.
+    for (final path in [?mrpPath, ...entry.relatedMrpPaths]) {
+      final mrp = File(path);
+      if (!await mrp.exists()) {
+        missingMrps.add(path);
+        continue;
+      }
+      final fileName = _uniqueName(archive, mrp.uri.pathSegments.last);
       archive.addFile(ArchiveFile.bytes(fileName, await mrp.readAsBytes()));
+      if (path == mrpPath) {
+        includesMrp = true;
+        name = fileName.replaceFirst(
+          RegExp(r'\.mrp$', caseSensitive: false),
+          '',
+        );
+      }
     }
     final time = '${entry.time}'
         .split('.')
@@ -46,10 +63,24 @@ class ErrorLogPackage {
       name: 'skyengine-$name-$time.zip',
       bytes: await compute(_encode, archive),
       includesMrp: includesMrp,
+      missingMrps: missingMrps,
     );
   }
 
-  static Uint8List _encode(Archive archive) => ZipEncoder().encodeBytes(archive);
+  /// MRPs from different directories may have the same name.
+  static String _uniqueName(Archive archive, String fileName) {
+    final dot = fileName.lastIndexOf('.');
+    final stem = dot > 0 ? fileName.substring(0, dot) : fileName;
+    final extension = dot > 0 ? fileName.substring(dot) : '';
+    var name = fileName;
+    for (var i = 2; archive.findFile(name) != null; i++) {
+      name = '$stem ($i)$extension';
+    }
+    return name;
+  }
+
+  static Uint8List _encode(Archive archive) =>
+      ZipEncoder().encodeBytes(archive);
 }
 
 /// Opens the share sheet on Android. Desktop systems have none that can be

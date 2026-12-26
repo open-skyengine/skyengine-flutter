@@ -229,7 +229,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get shareErrorLog => '分享日志和 MRP（zip）';
 
   @override
-  String get errorLogMrpMissing => 'MRP 文件已不存在，zip 中只有日志';
+  String get errorLogMrpMissing => '部分 MRP 文件已不存在，zip 中缺少这些文件';
 
   @override
   String get errorLogShareFailed => '分享错误日志失败';

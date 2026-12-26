@@ -237,7 +237,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorLogMrpMissing =>
-      'The MRP file no longer exists, so the zip only has the log';
+      'Some MRP files no longer exist, so they are missing from the zip';
 
   @override
   String get errorLogShareFailed => 'Failed to share the error log';
