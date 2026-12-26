@@ -6,7 +6,7 @@ import 'local_mrp_files.dart';
 /// user-editable emulator preferences. A remote config provider can replace
 /// the built-in provider without changing the player or FFI boundary.
 class EmulatorRuntimeConfig {
-  /// The value accepted by `vmrp_api_set_device_date`.
+  /// The value accepted by `skyengine_api_set_device_date`.
   ///
   /// `host` keeps the normal device date for applications without an
   /// application-specific override.

@@ -320,7 +320,7 @@ class _HomePageState extends State<HomePage> {
       }
       final dnsMap = _dnsMapFromHosts(config.hosts);
       debugPrint(
-        '[VMRP] remote hosts: ${config.hosts.length}, '
+        '[ENGINE] remote hosts: ${config.hosts.length}, '
         "dnsMap: ${dnsMap ?? '(empty)'}",
       );
       setState(() {

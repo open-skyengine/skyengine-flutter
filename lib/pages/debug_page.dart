@@ -46,7 +46,7 @@ class _DebugKeyTestPageState extends State<DebugKeyTestPage> {
   final FocusNode _focusNode = FocusNode();
   final ScrollController _scrollController = ScrollController();
   final List<String> _logs = [];
-  int? _lastVmrpKeyCode;
+  int? _lastEngineKeyCode;
   String? _lastSummary;
 
   @override
@@ -101,22 +101,22 @@ class _DebugKeyTestPageState extends State<DebugKeyTestPage> {
   }
 
   void _recordNativeEvent(Map<dynamic, dynamic> event) {
-    final vmrpKeyCode = event['vmrpKeyCode'] as int?;
+    final engineKeyCode = event['engineKeyCode'] as int?;
     final actionName = _stringValue(event['actionName']);
     final keyCodeName = _stringValue(event['keyCodeName']);
     final scanCode = _intValue(event['scanCode']);
     final keyCode = _intValue(event['keyCode']);
     final repeatCount = _intValue(event['repeatCount']);
-    final vmrpKeyName = _stringValue(event['vmrpKeyName']);
+    final engineKeyName = _stringValue(event['engineKeyName']);
     final source = _intValue(event['source']);
     final deviceId = _intValue(event['deviceId']);
     final metaStateName = _stringValue(event['metaStateName']);
     final unicodeChar = _intValue(event['unicodeChar']);
     final flags = _intValue(event['flags']);
 
-    final mapped = vmrpKeyCode == null
+    final mapped = engineKeyCode == null
         ? 'unmapped'
-        : 'vmrp=$vmrpKeyCode(${_vmrpKeyLabel(vmrpKeyCode, vmrpKeyName)})';
+        : 'engine=$engineKeyCode(${_engineKeyLabel(engineKeyCode, engineKeyName)})';
     final line =
         '${_timestamp()} native $actionName '
         'keyCode=$keyCode $keyCodeName scanCode=$scanCode repeat=$repeatCount '
@@ -124,7 +124,7 @@ class _DebugKeyTestPageState extends State<DebugKeyTestPage> {
         'unicode=$unicodeChar flags=$flags';
 
     setState(() {
-      _lastVmrpKeyCode = vmrpKeyCode;
+      _lastEngineKeyCode = engineKeyCode;
       _lastSummary = '$actionName $keyCodeName -> $mapped';
     });
     _appendLog(line);
@@ -133,10 +133,10 @@ class _DebugKeyTestPageState extends State<DebugKeyTestPage> {
   KeyEventResult _handleFlutterKeyEvent(FocusNode node, KeyEvent event) {
     final logical = event.logicalKey;
     final physical = event.physicalKey;
-    final vmrpKeyCode = _vmrpKeyCodeForFlutterKey(event);
-    final mapped = vmrpKeyCode == null
+    final engineKeyCode = _engineKeyCodeForFlutterKey(event);
+    final mapped = engineKeyCode == null
         ? 'unmapped'
-        : 'vmrp=$vmrpKeyCode(${_vmrpKeyLabel(vmrpKeyCode, null)})';
+        : 'engine=$engineKeyCode(${_engineKeyLabel(engineKeyCode, null)})';
     final line =
         '${_timestamp()} flutter ${event.runtimeType} '
         'logical=${logical.keyLabel}/${logical.debugName} '
@@ -144,25 +144,25 @@ class _DebugKeyTestPageState extends State<DebugKeyTestPage> {
         'character=${event.character ?? '-'} $mapped';
 
     setState(() {
-      _lastVmrpKeyCode = vmrpKeyCode;
+      _lastEngineKeyCode = engineKeyCode;
       _lastSummary = '${event.runtimeType} ${logical.debugName} -> $mapped';
     });
     _appendLog(line);
     return KeyEventResult.handled;
   }
 
-  int? _vmrpKeyCodeForFlutterKey(KeyEvent event) {
+  int? _engineKeyCodeForFlutterKey(KeyEvent event) {
     final character = event.character;
     if (character != null && character.length == 1) {
-      final keyCode = _vmrpKeyCodeForCharacter(character);
+      final keyCode = _engineKeyCodeForCharacter(character);
       if (keyCode != null) {
         return keyCode;
       }
     }
-    return _vmrpKeyCodeForLogicalKey(event.logicalKey);
+    return _engineKeyCodeForLogicalKey(event.logicalKey);
   }
 
-  int? _vmrpKeyCodeForCharacter(String character) {
+  int? _engineKeyCodeForCharacter(String character) {
     return switch (character) {
       '0' => SkyEngineKey.key0,
       '1' => SkyEngineKey.key1,
@@ -180,7 +180,7 @@ class _DebugKeyTestPageState extends State<DebugKeyTestPage> {
     };
   }
 
-  int? _vmrpKeyCodeForLogicalKey(LogicalKeyboardKey key) {
+  int? _engineKeyCodeForLogicalKey(LogicalKeyboardKey key) {
     if (key == LogicalKeyboardKey.keyQ) {
       return SkyEngineKey.softLeft;
     }
@@ -282,7 +282,7 @@ class _DebugKeyTestPageState extends State<DebugKeyTestPage> {
   void _clearLogs() {
     setState(() {
       _logs.clear();
-      _lastVmrpKeyCode = null;
+      _lastEngineKeyCode = null;
       _lastSummary = null;
     });
   }
@@ -307,7 +307,7 @@ class _DebugKeyTestPageState extends State<DebugKeyTestPage> {
     return text.isEmpty ? '-' : text;
   }
 
-  String _vmrpKeyLabel(int keyCode, String? nativeName) {
+  String _engineKeyLabel(int keyCode, String? nativeName) {
     if (nativeName != null && nativeName.isNotEmpty) {
       return nativeName;
     }
@@ -372,12 +372,12 @@ class _DebugKeyTestPageState extends State<DebugKeyTestPage> {
                     children: [
                       _KeyStateChip(
                         label: l10n.leftSoftKey,
-                        active: _lastVmrpKeyCode == SkyEngineKey.softLeft,
+                        active: _lastEngineKeyCode == SkyEngineKey.softLeft,
                       ),
                       const SizedBox(width: 8),
                       _KeyStateChip(
                         label: l10n.rightSoftKey,
-                        active: _lastVmrpKeyCode == SkyEngineKey.softRight,
+                        active: _lastEngineKeyCode == SkyEngineKey.softRight,
                       ),
                       const SizedBox(width: 12),
                       Expanded(

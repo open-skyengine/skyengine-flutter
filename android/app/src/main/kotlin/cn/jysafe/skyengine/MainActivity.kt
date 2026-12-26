@@ -46,9 +46,9 @@ class MainActivity : FlutterActivity() {
     private var hardwareKeysChannel: MethodChannel? = null
     private var debugKeysChannel: MethodChannel? = null
     private var screenOrientationChannel: MethodChannel? = null
-    private var vmrpLandscape = false
+    private var engineLandscape = false
     private var landscapeOrientationListener: OrientationEventListener? = null
-    private var appliedVmrpOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    private var appliedEngineOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
     private var initialMrpRequest: ImportedMrp? = null
     private var pendingInstallApk: File? = null
     private var pendingUpdateDownloadResult: MethodChannel.Result? = null
@@ -151,25 +151,25 @@ class MainActivity : FlutterActivity() {
         )
         screenOrientationChannel?.setMethodCallHandler { call, result ->
             when (call.method) {
-                METHOD_SET_VMRP_ROTATION -> {
+                METHOD_SET_ENGINE_ROTATION -> {
                     val arguments = call.arguments as? Map<*, *>
                     val rotation = (arguments?.get("rotation") as? Number)?.toInt()
                     val landscape = arguments?.get("landscape") as? Boolean
                     if (rotation == null || rotation !in 0..3) {
                         result.error(
                             ERROR_BAD_ARGUMENTS,
-                            "VMRP rotation must be between 0 and 3",
+                            "ENGINE rotation must be between 0 and 3",
                             call.arguments,
                         )
                         return@setMethodCallHandler
                     }
                     val effectiveLandscape =
                         (landscape ?: false) || rotation % 2 == 1
-                    setVmrpScreenRotation(rotation, effectiveLandscape)
+                    setEngineScreenRotation(rotation, effectiveLandscape)
                     result.success(null)
                 }
-                METHOD_CLEAR_VMRP_ROTATION -> {
-                    clearVmrpScreenRotation()
+                METHOD_CLEAR_ENGINE_ROTATION -> {
+                    clearEngineScreenRotation()
                     result.success(null)
                 }
                 else -> result.notImplemented()
@@ -457,7 +457,7 @@ class MainActivity : FlutterActivity() {
     override fun onResume() {
         super.onResume()
         activityResumed = true
-        if (vmrpLandscape) {
+        if (engineLandscape) {
             landscapeOrientationListener?.enable()
         }
         resumePendingInstall()
@@ -493,26 +493,26 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        val vmrpKeyCode = vmrpKeyCodeForAndroidKey(event)
+        val engineKeyCode = engineKeyCodeForAndroidKey(event)
         if (debugKeyCaptureEnabled) {
             debugKeysChannel?.invokeMethod(
                 METHOD_DEBUG_KEY_EVENT,
-                debugKeyEventMap(event, vmrpKeyCode),
+                debugKeyEventMap(event, engineKeyCode),
             )
             return true
         }
-        if (hardwareKeyCaptureEnabled && vmrpKeyCode != null) {
+        if (hardwareKeyCaptureEnabled && engineKeyCode != null) {
             when (event.action) {
                 KeyEvent.ACTION_DOWN -> {
                     if (event.repeatCount == 0) {
-                        pressedHardwareKeys[event.keyCode] = vmrpKeyCode
-                        hardwareKeysChannel?.invokeMethod(METHOD_HARDWARE_KEY_DOWN, vmrpKeyCode)
+                        pressedHardwareKeys[event.keyCode] = engineKeyCode
+                        hardwareKeysChannel?.invokeMethod(METHOD_HARDWARE_KEY_DOWN, engineKeyCode)
                     }
                     return true
                 }
                 KeyEvent.ACTION_UP -> {
                     val pressedKeyCode =
-                        pressedHardwareKeys.remove(event.keyCode) ?: vmrpKeyCode
+                        pressedHardwareKeys.remove(event.keyCode) ?: engineKeyCode
                     hardwareKeysChannel?.invokeMethod(METHOD_HARDWARE_KEY_UP, pressedKeyCode)
                     return true
                 }
@@ -531,7 +531,7 @@ class MainActivity : FlutterActivity() {
         debugKeysChannel = null
         screenOrientationChannel?.setMethodCallHandler(null)
         screenOrientationChannel = null
-        clearVmrpScreenRotation()
+        clearEngineScreenRotation()
         landscapeOrientationListener = null
         hardwareKeyCaptureEnabled = false
         debugKeyCaptureEnabled = false
@@ -1139,18 +1139,18 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun setVmrpScreenRotation(rotation: Int, landscape: Boolean) {
-        vmrpLandscape = landscape
+    private fun setEngineScreenRotation(rotation: Int, landscape: Boolean) {
+        engineLandscape = landscape
         val targetOrientation = when {
             landscape -> {
                 ensureLandscapeOrientationListener()
                 if (activityResumed) {
                     landscapeOrientationListener?.enable()
                 }
-                when (appliedVmrpOrientation) {
+                when (appliedEngineOrientation) {
                     ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE,
                     ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE ->
-                        appliedVmrpOrientation
+                        appliedEngineOrientation
                     else -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
                 }
             }
@@ -1162,38 +1162,38 @@ class MainActivity : FlutterActivity() {
         }
         Log.i(
             TAG,
-            "VMRP orientation request: rotation=$rotation, landscape=$landscape, " +
+            "ENGINE orientation request: rotation=$rotation, landscape=$landscape, " +
                 "target=$targetOrientation",
         )
-        applyVmrpOrientation(targetOrientation)
+        applyEngineOrientation(targetOrientation)
     }
 
-    private fun clearVmrpScreenRotation() {
-        vmrpLandscape = false
+    private fun clearEngineScreenRotation() {
+        engineLandscape = false
         landscapeOrientationListener?.disable()
-        applyVmrpOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED)
+        applyEngineOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED)
     }
 
     private fun ensureLandscapeOrientationListener() {
         if (landscapeOrientationListener != null) return
         landscapeOrientationListener = object : OrientationEventListener(this) {
             override fun onOrientationChanged(orientation: Int) {
-                if (!vmrpLandscape || orientation == ORIENTATION_UNKNOWN) return
+                if (!engineLandscape || orientation == ORIENTATION_UNKNOWN) return
                 val targetOrientation = when (orientation) {
                     in 45..135 -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
                     in 225..315 -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
                     else -> return
                 }
-                applyVmrpOrientation(targetOrientation)
+                applyEngineOrientation(targetOrientation)
             }
         }
     }
 
-    private fun applyVmrpOrientation(orientation: Int) {
-        if (appliedVmrpOrientation == orientation) return
-        appliedVmrpOrientation = orientation
+    private fun applyEngineOrientation(orientation: Int) {
+        if (appliedEngineOrientation == orientation) return
+        appliedEngineOrientation = orientation
         requestedOrientation = orientation
-        Log.i(TAG, "Applied VMRP Activity orientation: $orientation")
+        Log.i(TAG, "Applied ENGINE Activity orientation: $orientation")
     }
 
     private fun getVibrator(): Vibrator? {
@@ -1205,38 +1205,38 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun vmrpKeyCodeForAndroidKey(event: KeyEvent): Int? {
+    private fun engineKeyCodeForAndroidKey(event: KeyEvent): Int? {
         val unicodeChar = event.unicodeChar
         if (unicodeChar in '0'.code..'9'.code) {
             return unicodeChar - '0'.code
         }
         if (unicodeChar == '*'.code) {
-            return VMRP_KEY_STAR
+            return ENGINE_KEY_STAR
         }
         if (unicodeChar == '#'.code) {
-            return VMRP_KEY_POUND
+            return ENGINE_KEY_POUND
         }
 
         return when (event.keyCode) {
-            KeyEvent.KEYCODE_0, KeyEvent.KEYCODE_NUMPAD_0 -> VMRP_KEY_0
-            KeyEvent.KEYCODE_1, KeyEvent.KEYCODE_NUMPAD_1 -> VMRP_KEY_1
-            KeyEvent.KEYCODE_2, KeyEvent.KEYCODE_NUMPAD_2 -> VMRP_KEY_2
-            KeyEvent.KEYCODE_3, KeyEvent.KEYCODE_NUMPAD_3 -> VMRP_KEY_3
-            KeyEvent.KEYCODE_4, KeyEvent.KEYCODE_NUMPAD_4 -> VMRP_KEY_4
-            KeyEvent.KEYCODE_5, KeyEvent.KEYCODE_NUMPAD_5 -> VMRP_KEY_5
-            KeyEvent.KEYCODE_6, KeyEvent.KEYCODE_NUMPAD_6 -> VMRP_KEY_6
-            KeyEvent.KEYCODE_7, KeyEvent.KEYCODE_NUMPAD_7 -> VMRP_KEY_7
-            KeyEvent.KEYCODE_8, KeyEvent.KEYCODE_NUMPAD_8 -> VMRP_KEY_8
-            KeyEvent.KEYCODE_9, KeyEvent.KEYCODE_NUMPAD_9 -> VMRP_KEY_9
-            KeyEvent.KEYCODE_STAR, KeyEvent.KEYCODE_NUMPAD_MULTIPLY -> VMRP_KEY_STAR
-            KeyEvent.KEYCODE_POUND -> VMRP_KEY_POUND
-            KeyEvent.KEYCODE_SOFT_LEFT, KeyEvent.KEYCODE_MENU -> VMRP_KEY_SOFT_LEFT
-            KeyEvent.KEYCODE_SOFT_RIGHT, KeyEvent.KEYCODE_BACK -> VMRP_KEY_SOFT_RIGHT
+            KeyEvent.KEYCODE_0, KeyEvent.KEYCODE_NUMPAD_0 -> ENGINE_KEY_0
+            KeyEvent.KEYCODE_1, KeyEvent.KEYCODE_NUMPAD_1 -> ENGINE_KEY_1
+            KeyEvent.KEYCODE_2, KeyEvent.KEYCODE_NUMPAD_2 -> ENGINE_KEY_2
+            KeyEvent.KEYCODE_3, KeyEvent.KEYCODE_NUMPAD_3 -> ENGINE_KEY_3
+            KeyEvent.KEYCODE_4, KeyEvent.KEYCODE_NUMPAD_4 -> ENGINE_KEY_4
+            KeyEvent.KEYCODE_5, KeyEvent.KEYCODE_NUMPAD_5 -> ENGINE_KEY_5
+            KeyEvent.KEYCODE_6, KeyEvent.KEYCODE_NUMPAD_6 -> ENGINE_KEY_6
+            KeyEvent.KEYCODE_7, KeyEvent.KEYCODE_NUMPAD_7 -> ENGINE_KEY_7
+            KeyEvent.KEYCODE_8, KeyEvent.KEYCODE_NUMPAD_8 -> ENGINE_KEY_8
+            KeyEvent.KEYCODE_9, KeyEvent.KEYCODE_NUMPAD_9 -> ENGINE_KEY_9
+            KeyEvent.KEYCODE_STAR, KeyEvent.KEYCODE_NUMPAD_MULTIPLY -> ENGINE_KEY_STAR
+            KeyEvent.KEYCODE_POUND -> ENGINE_KEY_POUND
+            KeyEvent.KEYCODE_SOFT_LEFT, KeyEvent.KEYCODE_MENU -> ENGINE_KEY_SOFT_LEFT
+            KeyEvent.KEYCODE_SOFT_RIGHT, KeyEvent.KEYCODE_BACK -> ENGINE_KEY_SOFT_RIGHT
             else -> null
         }
     }
 
-    private fun debugKeyEventMap(event: KeyEvent, vmrpKeyCode: Int?): Map<String, Any?> {
+    private fun debugKeyEventMap(event: KeyEvent, engineKeyCode: Int?): Map<String, Any?> {
         return mapOf(
             "action" to event.action,
             "actionName" to keyActionName(event.action),
@@ -1250,8 +1250,8 @@ class MainActivity : FlutterActivity() {
             "deviceId" to event.deviceId,
             "source" to event.source,
             "flags" to event.flags,
-            "vmrpKeyCode" to vmrpKeyCode,
-            "vmrpKeyName" to vmrpKeyName(vmrpKeyCode),
+            "engineKeyCode" to engineKeyCode,
+            "engineKeyName" to engineKeyName(engineKeyCode),
         )
     }
 
@@ -1282,22 +1282,22 @@ class MainActivity : FlutterActivity() {
         return names.joinToString("+")
     }
 
-    private fun vmrpKeyName(keyCode: Int?): String? {
+    private fun engineKeyName(keyCode: Int?): String? {
         return when (keyCode) {
-            VMRP_KEY_0 -> "0"
-            VMRP_KEY_1 -> "1"
-            VMRP_KEY_2 -> "2"
-            VMRP_KEY_3 -> "3"
-            VMRP_KEY_4 -> "4"
-            VMRP_KEY_5 -> "5"
-            VMRP_KEY_6 -> "6"
-            VMRP_KEY_7 -> "7"
-            VMRP_KEY_8 -> "8"
-            VMRP_KEY_9 -> "9"
-            VMRP_KEY_STAR -> "*"
-            VMRP_KEY_POUND -> "#"
-            VMRP_KEY_SOFT_LEFT -> "softLeft"
-            VMRP_KEY_SOFT_RIGHT -> "softRight"
+            ENGINE_KEY_0 -> "0"
+            ENGINE_KEY_1 -> "1"
+            ENGINE_KEY_2 -> "2"
+            ENGINE_KEY_3 -> "3"
+            ENGINE_KEY_4 -> "4"
+            ENGINE_KEY_5 -> "5"
+            ENGINE_KEY_6 -> "6"
+            ENGINE_KEY_7 -> "7"
+            ENGINE_KEY_8 -> "8"
+            ENGINE_KEY_9 -> "9"
+            ENGINE_KEY_STAR -> "*"
+            ENGINE_KEY_POUND -> "#"
+            ENGINE_KEY_SOFT_LEFT -> "softLeft"
+            ENGINE_KEY_SOFT_RIGHT -> "softRight"
             else -> null
         }
     }
@@ -1316,8 +1316,8 @@ class MainActivity : FlutterActivity() {
         const val METHOD_SET_DEBUG_KEYS_ENABLED = "setEnabled"
         const val METHOD_DEBUG_KEY_EVENT = "keyEvent"
         const val SCREEN_ORIENTATION_CHANNEL = "skyengine/screen_orientation"
-        const val METHOD_SET_VMRP_ROTATION = "setVmrpRotation"
-        const val METHOD_CLEAR_VMRP_ROTATION = "clearVmrpRotation"
+        const val METHOD_SET_ENGINE_ROTATION = "setEngineRotation"
+        const val METHOD_CLEAR_ENGINE_ROTATION = "clearEngineRotation"
         const val APP_UPDATE_CHANNEL = "skyengine/app_update"
         const val METHOD_GET_VERSION_CODE = "getVersionCode"
         const val METHOD_INSTALL_APK = "installApk"
@@ -1376,19 +1376,19 @@ class MainActivity : FlutterActivity() {
         const val VIRTUAL_KEY_SILENCE_MS = 1000L
         const val NO_REPEAT = -1
         const val TAG = "SkyEngine"
-        const val VMRP_KEY_0 = 0
-        const val VMRP_KEY_1 = 1
-        const val VMRP_KEY_2 = 2
-        const val VMRP_KEY_3 = 3
-        const val VMRP_KEY_4 = 4
-        const val VMRP_KEY_5 = 5
-        const val VMRP_KEY_6 = 6
-        const val VMRP_KEY_7 = 7
-        const val VMRP_KEY_8 = 8
-        const val VMRP_KEY_9 = 9
-        const val VMRP_KEY_STAR = 10
-        const val VMRP_KEY_POUND = 11
-        const val VMRP_KEY_SOFT_LEFT = 17
-        const val VMRP_KEY_SOFT_RIGHT = 18
+        const val ENGINE_KEY_0 = 0
+        const val ENGINE_KEY_1 = 1
+        const val ENGINE_KEY_2 = 2
+        const val ENGINE_KEY_3 = 3
+        const val ENGINE_KEY_4 = 4
+        const val ENGINE_KEY_5 = 5
+        const val ENGINE_KEY_6 = 6
+        const val ENGINE_KEY_7 = 7
+        const val ENGINE_KEY_8 = 8
+        const val ENGINE_KEY_9 = 9
+        const val ENGINE_KEY_STAR = 10
+        const val ENGINE_KEY_POUND = 11
+        const val ENGINE_KEY_SOFT_LEFT = 17
+        const val ENGINE_KEY_SOFT_RIGHT = 18
     }
 }

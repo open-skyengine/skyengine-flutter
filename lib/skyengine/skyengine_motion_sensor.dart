@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:sensors_plus/sensors_plus.dart';
 
 const double _standardGravity = 9.80665;
-const int _vmrpMotionRange = 1000;
+const int _engineMotionRange = 1000;
 
 class SkyEngineMotionSample {
   final int x;
@@ -18,9 +18,9 @@ class SkyEngineMotionSample {
     required double z,
   }) {
     return SkyEngineMotionSample(
-      _toVmrpAxis(x),
-      _toVmrpAxis(y),
-      _toVmrpAxis(z),
+      _toEngineAxis(x),
+      _toEngineAxis(y),
+      _toEngineAxis(z),
     );
   }
 }
@@ -29,7 +29,7 @@ typedef SkyEngineMotionSampleStreamFactory =
     Stream<SkyEngineMotionSample> Function();
 
 Stream<SkyEngineMotionSample> androidMotionSampleStream() {
-  // Android's device axes match VMRP: face-up is +Z and upright is +Y.
+  // Android's device axes match ENGINE: face-up is +Z and upright is +Y.
   return accelerometerEventStream(
     samplingPeriod: SensorInterval.gameInterval,
   ).map(
@@ -105,10 +105,10 @@ class SkyEngineMotionBridge {
   }
 }
 
-int _toVmrpAxis(double acceleration) {
+int _toEngineAxis(double acceleration) {
   if (!acceleration.isFinite) return 0;
-  return (acceleration / _standardGravity * _vmrpMotionRange).round().clamp(
-    -_vmrpMotionRange,
-    _vmrpMotionRange,
+  return (acceleration / _standardGravity * _engineMotionRange).round().clamp(
+    -_engineMotionRange,
+    _engineMotionRange,
   );
 }

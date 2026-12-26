@@ -59,7 +59,7 @@ class SkyEngineAudioPlayer {
     try {
       bindings.audioStop();
     } catch (e) {
-      lastError = 'vmrp_api_audio_stop failed: $e';
+      lastError = 'skyengine_api_audio_stop failed: $e';
     }
 
     final handle = _handle;
@@ -108,7 +108,7 @@ class SkyEngineAudioPlayer {
       final sampleRate = bindings.audioSampleRate();
       final channels = bindings.audioChannels();
       if (sampleRate <= 0 || channels <= 0) {
-        lastError = 'Invalid VMRP audio format: ${sampleRate}Hz/$channels';
+        lastError = 'Invalid ENGINE audio format: ${sampleRate}Hz/$channels';
         _schedule(_idleInterval);
         return;
       }
@@ -162,7 +162,7 @@ class SkyEngineAudioPlayer {
       _pump();
     } catch (e) {
       lastError = 'Audio init failed: $e';
-      debugPrint('[VMRP] $lastError');
+      debugPrint('[ENGINE] $lastError');
       await stop();
       if (!_disposed && bindings.audioIsActive() != 0) {
         _schedule(_idleInterval);
@@ -255,7 +255,7 @@ class SkyEngineAudioPlayer {
       _schedule(_nextPumpInterval(currentFrames, sampleRate));
     } catch (e) {
       lastError = 'Audio pump failed: $e';
-      debugPrint('[VMRP] $lastError');
+      debugPrint('[ENGINE] $lastError');
       unawaited(stop());
       _schedule(_idleInterval);
     } finally {

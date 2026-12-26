@@ -10,8 +10,8 @@ void main() {
   testWidgets('SkyEngineWidget listens to a replacement engine', (
     tester,
   ) async {
-    final firstEngine = _FakeVmrpEngine();
-    final secondEngine = _FakeVmrpEngine(screenWidth: 320, screenHeight: 480);
+    final firstEngine = _FakeEngineEngine();
+    final secondEngine = _FakeEngineEngine(screenWidth: 320, screenHeight: 480);
     addTearDown(firstEngine.close);
     addTearDown(secondEngine.close);
 
@@ -31,7 +31,7 @@ void main() {
   testWidgets(
     'SkyEngineWidget resizes and maps touches after screen rotation',
     (tester) async {
-      final engine = _FakeVmrpEngine();
+      final engine = _FakeEngineEngine();
       addTearDown(engine.close);
 
       await tester.pumpWidget(_TestApp(engine: engine));
@@ -72,7 +72,7 @@ class _TestApp extends StatelessWidget {
   }
 }
 
-class _FakeVmrpEngine extends SkyEngineEngine {
+class _FakeEngineEngine extends SkyEngineEngine {
   final StreamController<void> _screenUpdates =
       StreamController<void>.broadcast(sync: true);
   final StreamController<SkyEngineScreenGeometry> _geometryUpdates =
@@ -84,7 +84,7 @@ class _FakeVmrpEngine extends SkyEngineEngine {
   Offset? lastTouchDown;
   Offset? lastTouchUp;
 
-  _FakeVmrpEngine({super.screenWidth, super.screenHeight});
+  _FakeEngineEngine({super.screenWidth, super.screenHeight});
 
   bool get hasScreenUpdateListener => _screenUpdates.hasListener;
   bool get hasGeometryListener => _geometryUpdates.hasListener;

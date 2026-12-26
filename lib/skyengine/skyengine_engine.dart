@@ -571,7 +571,7 @@ class SkyEngineEngine {
       if (width <= 0 ||
           height <= 0 ||
           width * height != panelScreenWidth * panelScreenHeight) {
-        lastError = 'Invalid VMRP screen geometry: ${width}x$height';
+        lastError = 'Invalid ENGINE screen geometry: ${width}x$height';
         return false;
       }
       if (width == _screenWidth &&

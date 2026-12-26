@@ -18,10 +18,10 @@ class SkyEngineWidget extends StatefulWidget {
   });
 
   @override
-  State<SkyEngineWidget> createState() => _VmrpWidgetState();
+  State<SkyEngineWidget> createState() => _EngineWidgetState();
 }
 
-class _VmrpWidgetState extends State<SkyEngineWidget> {
+class _EngineWidgetState extends State<SkyEngineWidget> {
   StreamSubscription<void>? _sub;
   StreamSubscription<SkyEngineScreenGeometry>? _geometrySub;
   ui.Image? _screenImage;
@@ -230,7 +230,7 @@ class _VmrpWidgetState extends State<SkyEngineWidget> {
         width: w,
         height: h,
         child: CustomPaint(
-          painter: _VmrpPainter(_screenImage, paintScale),
+          painter: _EnginePainter(_screenImage, paintScale),
           size: Size(w, h),
         ),
       ),
@@ -238,11 +238,11 @@ class _VmrpWidgetState extends State<SkyEngineWidget> {
   }
 }
 
-class _VmrpPainter extends CustomPainter {
+class _EnginePainter extends CustomPainter {
   final ui.Image? image;
   final double scale;
 
-  _VmrpPainter(this.image, this.scale);
+  _EnginePainter(this.image, this.scale);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -264,5 +264,5 @@ class _VmrpPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_VmrpPainter old) => image != old.image;
+  bool shouldRepaint(_EnginePainter old) => image != old.image;
 }

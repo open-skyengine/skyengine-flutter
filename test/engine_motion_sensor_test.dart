@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:skyengine/skyengine/skyengine_motion_sensor.dart';
 
 void main() {
-  test('motion samples use the VMRP gravity range and Android axes', () {
+  test('motion samples use the ENGINE gravity range and Android axes', () {
     final sample = SkyEngineMotionSample.fromAcceleration(
       x: 9.80665,
       y: -4.903325,

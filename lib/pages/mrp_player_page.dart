@@ -184,7 +184,7 @@ class _MrpPlayerPageState extends State<MrpPlayerPage>
   SkyEngineEngine? _engine;
   Timer? _blankScreenTimer;
   final FocusNode _keyboardFocusNode = FocusNode();
-  final SkyEngineVibrationController _vmrpVibration =
+  final SkyEngineVibrationController _engineVibration =
       SkyEngineVibrationController(
         vibrate: AndroidVibration.vibrate,
         cancel: AndroidVibration.cancel,
@@ -287,15 +287,15 @@ class _MrpPlayerPageState extends State<MrpPlayerPage>
       return;
     }
 
-    debugPrint('[VMRP] mrpPath: ${widget.mrpPath}');
-    debugPrint('[VMRP] file size: ${file.lengthSync()} bytes');
+    debugPrint('[ENGINE] mrpPath: ${widget.mrpPath}');
+    debugPrint('[ENGINE] file size: ${file.lengthSync()} bytes');
     final workDir = _workDirForMrp(widget.mrpPath);
     final runtimeMrpPath = runtimeMrpPathForWorkDir(widget.mrpPath, workDir);
     final dnsMap = widget.dnsMap?.trim();
-    debugPrint('[VMRP] workDir: $workDir');
-    debugPrint('[VMRP] runtimeMrpPath: $runtimeMrpPath');
+    debugPrint('[ENGINE] workDir: $workDir');
+    debugPrint('[ENGINE] runtimeMrpPath: $runtimeMrpPath');
     debugPrint(
-      '[VMRP] dnsMap: '
+      '[ENGINE] dnsMap: '
       '${dnsMap == null || dnsMap.isEmpty ? '(empty)' : dnsMap}',
     );
 
@@ -320,7 +320,7 @@ class _MrpPlayerPageState extends State<MrpPlayerPage>
     );
 
     final initRet = engine.init();
-    debugPrint('[VMRP] init() returned $initRet');
+    debugPrint('[ENGINE] init() returned $initRet');
     if (initRet != 0) {
       _failStart(engine, 'Engine init failed: ${engine.lastError}');
       return;
@@ -328,21 +328,21 @@ class _MrpPlayerPageState extends State<MrpPlayerPage>
 
     final memoryMb = EmulatorSettings.instance.memoryMb;
     final memoryRet = engine.setMemoryMb(memoryMb);
-    debugPrint('[VMRP] setMemoryMb($memoryMb) returned $memoryRet');
+    debugPrint('[ENGINE] setMemoryMb($memoryMb) returned $memoryRet');
     if (memoryRet != 0) {
       // 设置失败时引擎沿用默认内存，不阻断启动。
-      debugPrint('[VMRP] set memory failed: ${engine.lastError}');
+      debugPrint('[ENGINE] set memory failed: ${engine.lastError}');
     }
 
     final deviceDateRet = engine.setDeviceDate(runtimeConfig.deviceDate);
     debugPrint(
-      '[VMRP] setDeviceDate(${runtimeConfig.deviceDate}) returned '
+      '[ENGINE] setDeviceDate(${runtimeConfig.deviceDate}) returned '
       '$deviceDateRet',
     );
     if (deviceDateRet != 0) {
       // Keep the existing startup behavior for older native libraries while
       // making the failure visible in logs. The native API validates dates.
-      debugPrint('[VMRP] set device date failed: ${engine.lastError}');
+      debugPrint('[ENGINE] set device date failed: ${engine.lastError}');
     }
 
     final imageModeRet = engine.setImageProcessingMode(_imageProcessingMode);
@@ -356,7 +356,7 @@ class _MrpPlayerPageState extends State<MrpPlayerPage>
       workDir: workDir,
       dnsMap: dnsMap,
     );
-    debugPrint('[VMRP] start() returned $startRet');
+    debugPrint('[ENGINE] start() returned $startRet');
     if (startRet != 0) {
       _failStart(engine, 'Engine start failed: ${engine.lastError}');
       return;
@@ -369,7 +369,7 @@ class _MrpPlayerPageState extends State<MrpPlayerPage>
     });
     engine.onShakeRequest.listen((request) {
       if (identical(_engine, engine)) {
-        unawaited(_handleVmrpVibrationRequest(request));
+        unawaited(_handleEngineVibrationRequest(request));
       }
     });
     final runTime = Stopwatch()..start();
@@ -382,7 +382,7 @@ class _MrpPlayerPageState extends State<MrpPlayerPage>
     engine.onScreenGeometryChanged.listen((geometry) {
       if (identical(_engine, engine)) {
         unawaited(
-          AndroidScreenOrientation.setVmrpRotation(
+          AndroidScreenOrientation.setEngineRotation(
             geometry.rotation,
             landscape: _isLandscapeRotation(engine, geometry.rotation),
           ),
@@ -392,14 +392,14 @@ class _MrpPlayerPageState extends State<MrpPlayerPage>
     setState(() => _engine = engine);
     _watchBlankScreen(engine);
     unawaited(
-      AndroidScreenOrientation.setVmrpRotation(
+      AndroidScreenOrientation.setEngineRotation(
         engine.screenRotation,
         landscape: _isLandscapeRotation(engine, engine.screenRotation),
       ),
     );
     if (!_appInForeground) {
       engine.pause();
-      unawaited(_cancelVmrpVibration());
+      unawaited(_cancelEngineVibration());
     }
     _keyboardFocusNode.requestFocus();
   }
@@ -507,7 +507,7 @@ class _MrpPlayerPageState extends State<MrpPlayerPage>
         _appInForeground = false;
         engine?.pause();
         ErrorLog.instance.suspendRun();
-        unawaited(_cancelVmrpVibration());
+        unawaited(_cancelEngineVibration());
       case AppLifecycleState.inactive:
         // Android emits inactive briefly while opening system UI. Keep the VM
         // alive until hidden/paused so notification and installer transitions
@@ -551,14 +551,14 @@ class _MrpPlayerPageState extends State<MrpPlayerPage>
       await _hardwareKeysChannel.invokeMethod<void>('setEnabled', enabled);
     } on PlatformException catch (error) {
       debugPrint(
-        '[VMRP] hardware key capture failed: '
+        '[ENGINE] hardware key capture failed: '
         '${error.code}, ${error.message}, ${error.details}',
       );
     } on MissingPluginException catch (error) {
-      debugPrint('[VMRP] hardware key capture channel missing: $error');
+      debugPrint('[ENGINE] hardware key capture channel missing: $error');
     } catch (error, stackTrace) {
       debugPrintStack(stackTrace: stackTrace);
-      debugPrint('[VMRP] hardware key capture failed: $error');
+      debugPrint('[ENGINE] hardware key capture failed: $error');
     }
   }
 
@@ -775,9 +775,9 @@ class _MrpPlayerPageState extends State<MrpPlayerPage>
       return;
     }
     _disposedEngine = true;
-    unawaited(_cancelVmrpVibration());
+    unawaited(_cancelEngineVibration());
     unawaited(_setHardwareKeyCapture(false));
-    unawaited(AndroidScreenOrientation.clearVmrpRotation());
+    unawaited(AndroidScreenOrientation.clearEngineRotation());
     _releasePressedKeyboardKeys();
     _blankScreenTimer?.cancel();
     final engine = _engine;
@@ -787,7 +787,7 @@ class _MrpPlayerPageState extends State<MrpPlayerPage>
   }
 
   void _disposeCurrentEngineForRestart() {
-    unawaited(_cancelVmrpVibration());
+    unawaited(_cancelEngineVibration());
     unawaited(_setHardwareKeyCapture(false));
     _releasePressedKeyboardKeys();
     _blankScreenTimer?.cancel();
@@ -834,12 +834,12 @@ class _MrpPlayerPageState extends State<MrpPlayerPage>
       }
     } on PlatformException catch (error) {
       debugPrint(
-        '[VMRP] set fullscreen system UI failed: '
+        '[ENGINE] set fullscreen system UI failed: '
         '${error.code}, ${error.message}, ${error.details}',
       );
     } catch (error, stackTrace) {
       debugPrintStack(stackTrace: stackTrace);
-      debugPrint('[VMRP] set fullscreen system UI failed: $error');
+      debugPrint('[ENGINE] set fullscreen system UI failed: $error');
     }
   }
 
@@ -921,7 +921,7 @@ class _MrpPlayerPageState extends State<MrpPlayerPage>
   }
 
   void _restartEngineWithResolution(MrpResolution resolution) {
-    // vmrp_api_init() owns the screen buffer size, so changing resolution must
+    // skyengine_api_init() owns the screen buffer size, so changing resolution must
     // recreate the engine before start() instead of only resizing the widget.
     _disposeCurrentEngineForRestart();
     setState(() {
@@ -995,39 +995,39 @@ class _MrpPlayerPageState extends State<MrpPlayerPage>
       await _hapticsChannel.invokeMethod<void>('virtualKeyVibrate');
     } on PlatformException catch (error) {
       debugPrint(
-        '[VMRP] virtual key vibration failed: '
+        '[ENGINE] virtual key vibration failed: '
         '${error.code}, ${error.message}, ${error.details}',
       );
     } on MissingPluginException catch (error) {
-      debugPrint('[VMRP] virtual key vibration channel missing: $error');
+      debugPrint('[ENGINE] virtual key vibration channel missing: $error');
     } catch (error, stackTrace) {
       debugPrintStack(stackTrace: stackTrace);
-      debugPrint('[VMRP] virtual key vibration failed: $error');
+      debugPrint('[ENGINE] virtual key vibration failed: $error');
     }
   }
 
-  Future<void> _handleVmrpVibrationRequest(int request) async {
+  Future<void> _handleEngineVibrationRequest(int request) async {
     try {
-      await _vmrpVibration.handleRequest(request);
+      await _engineVibration.handleRequest(request);
     } on PlatformException catch (error) {
       debugPrint(
-        '[VMRP] vibration request failed: '
+        '[ENGINE] vibration request failed: '
         '${error.code}, ${error.message}, ${error.details}',
       );
     } on MissingPluginException catch (error) {
-      debugPrint('[VMRP] vibration channel missing: $error');
+      debugPrint('[ENGINE] vibration channel missing: $error');
     } catch (error, stackTrace) {
       debugPrintStack(stackTrace: stackTrace);
-      debugPrint('[VMRP] vibration request failed: $error');
+      debugPrint('[ENGINE] vibration request failed: $error');
     }
   }
 
-  Future<void> _cancelVmrpVibration() async {
+  Future<void> _cancelEngineVibration() async {
     try {
-      await _vmrpVibration.cancel();
+      await _engineVibration.cancel();
     } catch (error, stackTrace) {
       debugPrintStack(stackTrace: stackTrace);
-      debugPrint('[VMRP] cancel vibration failed: $error');
+      debugPrint('[ENGINE] cancel vibration failed: $error');
     }
   }
 

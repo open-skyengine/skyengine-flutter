@@ -8,7 +8,7 @@ class AndroidScreenOrientation {
     'skyengine/screen_orientation',
   );
 
-  static Future<void> setVmrpRotation(
+  static Future<void> setEngineRotation(
     int rotation, {
     required bool landscape,
   }) async {
@@ -20,15 +20,15 @@ class AndroidScreenOrientation {
         'must be between 0 and 3',
       );
     }
-    await _invoke('setVmrpRotation', {
+    await _invoke('setEngineRotation', {
       'rotation': rotation,
       'landscape': landscape,
     });
   }
 
-  static Future<void> clearVmrpRotation() async {
+  static Future<void> clearEngineRotation() async {
     if (!Platform.isAndroid) return;
-    await _invoke('clearVmrpRotation');
+    await _invoke('clearEngineRotation');
   }
 
   static Future<void> _invoke(String method, [Object? arguments]) async {
@@ -36,14 +36,14 @@ class AndroidScreenOrientation {
       await _channel.invokeMethod<void>(method, arguments);
     } on PlatformException catch (error) {
       debugPrint(
-        '[VMRP] Android screen orientation failed: '
+        '[ENGINE] Android screen orientation failed: '
         '${error.code}, ${error.message}, ${error.details}',
       );
     } on MissingPluginException catch (error) {
-      debugPrint('[VMRP] Android screen orientation channel missing: $error');
+      debugPrint('[ENGINE] Android screen orientation channel missing: $error');
     } catch (error, stackTrace) {
       debugPrintStack(stackTrace: stackTrace);
-      debugPrint('[VMRP] Android screen orientation failed: $error');
+      debugPrint('[ENGINE] Android screen orientation failed: $error');
     }
   }
 }
