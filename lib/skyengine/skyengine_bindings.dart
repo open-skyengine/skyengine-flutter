@@ -9,6 +9,9 @@ typedef SkyEngineApiInitDart = int Function(int, int);
 typedef SkyEngineApiSetMemoryC = Int32 Function(Int32);
 typedef SkyEngineApiSetMemoryDart = int Function(int);
 
+typedef SkyEngineApiSetMemoryKbC = Int32 Function(Int32);
+typedef SkyEngineApiSetMemoryKbDart = int Function(int);
+
 typedef SkyEngineApiSetDeviceDateC = Int32 Function(Pointer<Utf8>);
 typedef SkyEngineApiSetDeviceDateDart = int Function(Pointer<Utf8>);
 
@@ -119,6 +122,7 @@ class SkyEngineBindings {
 
   late final SkyEngineApiInitDart init;
   late final SkyEngineApiSetMemoryDart setMemory;
+  SkyEngineApiSetMemoryKbDart? setMemoryKb;
   SkyEngineApiSetDeviceDateDart? setDeviceDate;
   late final SkyEngineApiSetWorkDirDart setWorkDir;
   late final SkyEngineApiStartDart start;
@@ -174,6 +178,16 @@ class SkyEngineBindings {
         .lookupFunction<SkyEngineApiSetMemoryC, SkyEngineApiSetMemoryDart>(
           'skyengine_api_set_memory',
         );
+    try {
+      setMemoryKb = _lib
+          .lookupFunction<
+            SkyEngineApiSetMemoryKbC,
+            SkyEngineApiSetMemoryKbDart
+          >('skyengine_api_set_memory_kb');
+    } catch (_) {
+      // Older native libraries only accept whole MiB.
+      setMemoryKb = null;
+    }
     // Keep older packaged native libraries usable while they are being
     // updated. The engine reports a failed date application to its caller.
     try {

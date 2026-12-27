@@ -33,6 +33,16 @@ void main() {
     final config = await emulatorRuntimeConfigForMrp('other-game.mrp');
 
     expect(config.deviceDate, 'host');
+    expect(config.memoryKb, isNull);
+  });
+
+  test('gcqdxb runs with 768K memory, including renamed downloads', () async {
+    for (final path in ['gcqdxb.mrp', 'gcqdxb_3.mrp', '123-GCQDXB.mrp']) {
+      final config = await emulatorRuntimeConfigForMrp(path);
+
+      expect(config.memoryKb, 768, reason: path);
+      expect(config.deviceDate, 'host', reason: path);
+    }
   });
 
   test('normalization keeps package matching case-insensitive', () {

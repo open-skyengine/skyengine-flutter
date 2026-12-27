@@ -223,6 +223,30 @@ class SkyEngineEngine {
     }
   }
 
+  /// Sets memory in KiB, which also allows the 512K/768K profiles. Whole-MiB
+  /// sizes fall back to [setMemoryMb] on native libraries without the KiB API.
+  int setMemoryKb(int memoryKb) {
+    if (!_ensureBindings()) return -1;
+    final setMemoryKb = _bindings!.setMemoryKb;
+    if (setMemoryKb == null) {
+      if (memoryKb % 1024 == 0) {
+        return setMemoryMb(memoryKb ~/ 1024);
+      }
+      lastError = 'skyengine_api_set_memory_kb is unavailable';
+      return -1;
+    }
+    try {
+      final ret = setMemoryKb(memoryKb);
+      if (ret != 0) {
+        _setNativeError('skyengine_api_set_memory_kb', ret);
+      }
+      return ret;
+    } catch (e) {
+      lastError = 'skyengine_api_set_memory_kb call failed: $e';
+      return -1;
+    }
+  }
+
   /// Sets the app-visible handset date for the next run.
   ///
   /// The native API accepts an ISO date (`YYYY-MM-DD`) or `host`. This must be

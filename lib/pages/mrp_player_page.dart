@@ -302,11 +302,15 @@ class _MrpPlayerPageState extends State<MrpPlayerPage>
       '${dnsMap == null || dnsMap.isEmpty ? '(empty)' : dnsMap}',
     );
 
+    final memoryKb =
+        runtimeConfig.memoryKb ?? EmulatorSettings.instance.memoryMb * 1024;
     await ErrorLog.instance.beginRun({
       'mrp': _title,
       'path': widget.mrpPath,
       'resolution': _currentResolution.label,
-      'memory': '${EmulatorSettings.instance.memoryMb} MB',
+      'memory': memoryKb % 1024 == 0
+          ? '${memoryKb ~/ 1024} MB'
+          : '$memoryKb KB',
     });
     if (!mounted || _disposedEngine) {
       ErrorLog.instance.endRun();
@@ -329,9 +333,9 @@ class _MrpPlayerPageState extends State<MrpPlayerPage>
       return;
     }
 
-    final memoryMb = EmulatorSettings.instance.memoryMb;
-    final memoryRet = engine.setMemoryMb(memoryMb);
-    debugPrint('[ENGINE] setMemoryMb($memoryMb) returned $memoryRet');
+    // 应用专属配置（如 gcqdxb 的 768K）优先于用户设置。
+    final memoryRet = engine.setMemoryKb(memoryKb);
+    debugPrint('[ENGINE] setMemoryKb($memoryKb) returned $memoryRet');
     if (memoryRet != 0) {
       // 设置失败时引擎沿用默认内存，不阻断启动。
       debugPrint('[ENGINE] set memory failed: ${engine.lastError}');

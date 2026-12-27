@@ -12,7 +12,11 @@ class EmulatorRuntimeConfig {
   /// application-specific override.
   final String deviceDate;
 
-  const EmulatorRuntimeConfig({this.deviceDate = 'host'});
+  /// Memory in KiB for `skyengine_api_set_memory_kb`, overriding the user's
+  /// emulator memory setting. `null` keeps the user setting.
+  final int? memoryKb;
+
+  const EmulatorRuntimeConfig({this.deviceDate = 'host', this.memoryKb});
 }
 
 /// Identifies an MRP using both its host file name and the package name from
@@ -88,6 +92,9 @@ class BuiltInEmulatorRuntimeConfigProvider
     implements EmulatorRuntimeConfigProvider {
   static const Map<String, EmulatorRuntimeConfig> configs = {
     'gtxzj': EmulatorRuntimeConfig(deviceDate: '2011-01-01'),
+    // 传奇2联网版 only takes its extension-memory path, which it depends on
+    // after the opening scene, when the heap is below about 950 KB.
+    'gcqdxb': EmulatorRuntimeConfig(memoryKb: 768),
   };
 
   const BuiltInEmulatorRuntimeConfigProvider();
@@ -108,8 +115,9 @@ class BuiltInEmulatorRuntimeConfigProvider
     // some handset dumps use an id prefix such as `123-gtxzj.mrp`.
     final parts = key.split(RegExp(r'[-_]'));
     for (final part in parts) {
-      if (part == 'gtxzj') {
-        return configs['gtxzj'];
+      final config = configs[part];
+      if (config != null) {
+        return config;
       }
     }
     return null;
