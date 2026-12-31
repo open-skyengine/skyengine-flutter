@@ -2,10 +2,12 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/l10n.dart';
+import '../services/emulator_settings.dart';
 import '../services/theme_settings.dart';
 import 'about_page.dart';
 import 'changelog_page.dart';
 import 'dark_mode_settings_page.dart';
+import 'debug_page.dart';
 import 'emulator_settings_page.dart';
 
 export 'about_page.dart';
@@ -18,6 +20,8 @@ class SettingsPage extends StatelessWidget {
   final AppVersionLoader? versionLoader;
   final ChangelogLoader? changelogLoader;
   final ExternalUrlLauncher? externalUrlLauncher;
+  final EmulatorSettings? emulatorSettings;
+  final bool? showAppUpdateChannel;
 
   const SettingsPage({
     super.key,
@@ -28,6 +32,8 @@ class SettingsPage extends StatelessWidget {
     this.versionLoader,
     this.changelogLoader,
     this.externalUrlLauncher,
+    this.emulatorSettings,
+    this.showAppUpdateChannel,
   });
 
   @override
@@ -60,6 +66,16 @@ class SettingsPage extends StatelessWidget {
           },
         ),
         ListTile(
+          leading: const Icon(Icons.bug_report),
+          title: Text(l10n.debug),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () {
+            Navigator.of(
+              context,
+            ).push(MaterialPageRoute(builder: (_) => const DebugToolsPage()));
+          },
+        ),
+        ListTile(
           leading: const Icon(Icons.info_outline),
           title: Text(l10n.about),
           trailing: const Icon(Icons.chevron_right),
@@ -73,6 +89,8 @@ class SettingsPage extends StatelessWidget {
                   versionLoader: versionLoader,
                   changelogLoader: changelogLoader,
                   externalUrlLauncher: externalUrlLauncher,
+                  emulatorSettings: emulatorSettings,
+                  showAppUpdateChannel: showAppUpdateChannel,
                 ),
               ),
             );

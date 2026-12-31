@@ -9,17 +9,31 @@ import '../services/github_app_update.dart';
 import '../widgets/engine_update_dialog.dart';
 
 class EmulatorSettingsPage extends StatefulWidget {
-  const EmulatorSettingsPage({super.key});
+  final EmulatorSettings? settings;
+  final EngineLibrary? engineLibrary;
+  final bool? showEngineOptions;
+
+  const EmulatorSettingsPage({
+    super.key,
+    this.settings,
+    this.engineLibrary,
+    this.showEngineOptions,
+  });
 
   @override
   State<EmulatorSettingsPage> createState() => _EmulatorSettingsPageState();
 }
 
 class _EmulatorSettingsPageState extends State<EmulatorSettingsPage> {
-  final EmulatorSettings _settings = EmulatorSettings.instance;
-  final EngineLibrary _engineLibrary = EngineLibrary.instance;
+  late final EmulatorSettings _settings =
+      widget.settings ?? EmulatorSettings.instance;
+  late final EngineLibrary _engineLibrary =
+      widget.engineLibrary ?? EngineLibrary.instance;
   bool _loaded = false;
   bool _checkingEngine = false;
+
+  bool get _showEngineOptions =>
+      widget.showEngineOptions ?? (EngineLibrary.platform != null);
 
   @override
   void initState() {
@@ -87,12 +101,12 @@ class _EmulatorSettingsPageState extends State<EmulatorSettingsPage> {
                     },
                   ),
                 ),
-                if (EngineLibrary.platform != null)
+                if (_showEngineOptions)
                   ListTile(
-                    leading: const Icon(Icons.system_update_alt),
-                    title: Text(l10n.updateChannel),
+                    leading: const Icon(Icons.tune),
+                    title: Text(l10n.engineUpdateChannel),
                     trailing: DropdownButton<AppUpdateChannel>(
-                      value: _settings.updateChannel,
+                      value: _settings.engineUpdateChannel,
                       isDense: true,
                       underline: const SizedBox.shrink(),
                       items: [
@@ -107,12 +121,12 @@ class _EmulatorSettingsPageState extends State<EmulatorSettingsPage> {
                       ],
                       onChanged: (channel) {
                         if (channel != null) {
-                          unawaited(_settings.setUpdateChannel(channel));
+                          unawaited(_settings.setEngineUpdateChannel(channel));
                         }
                       },
                     ),
                   ),
-                if (EngineLibrary.platform != null)
+                if (_showEngineOptions)
                   ListTile(
                     leading: const Icon(Icons.developer_board),
                     title: Text(l10n.engineVersion),

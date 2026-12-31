@@ -49,7 +49,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get checkForUpdates => '检查更新';
 
   @override
-  String get updateChannel => '更新通道';
+  String get appUpdateChannel => '应用更新通道';
+
+  @override
+  String get engineUpdateChannel => '内核更新通道';
 
   @override
   String get updateChannelStable => '正式版';

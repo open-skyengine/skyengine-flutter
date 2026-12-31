@@ -49,7 +49,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get checkForUpdates => 'Check for updates';
 
   @override
-  String get updateChannel => 'Update channel';
+  String get appUpdateChannel => 'App update channel';
+
+  @override
+  String get engineUpdateChannel => 'Engine update channel';
 
   @override
   String get updateChannelStable => 'Stable';

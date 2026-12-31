@@ -37,13 +37,15 @@ Future<void> checkEngineUpdate(
   try {
     final library = EngineLibrary.instance;
     await library.ensureLoaded();
-    await EmulatorSettings.instance.ensureLoaded();
+    final settings = EmulatorSettings.instance;
+    await settings.ensureLoaded();
+    final channel = settings.engineUpdateChannel;
     final update = await const EngineUpdateClient().check(
-      channel: EmulatorSettings.instance.updateChannel,
+      channel: channel,
       installedVersionCode: library.versionCode,
       platform: platform,
     );
-    if (!context.mounted) return;
+    if (!context.mounted || settings.engineUpdateChannel != channel) return;
     if (update == null) {
       showMessage(context.l10n.upToDate);
       return;

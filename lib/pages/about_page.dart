@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,9 +7,9 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n/l10n.dart';
+import '../services/emulator_settings.dart';
+import '../services/github_app_update.dart';
 import 'changelog_page.dart';
-import 'debug_page.dart';
-import 'error_log_page.dart';
 
 typedef AppVersionLoader = Future<String> Function();
 typedef ExternalUrlLauncher = Future<bool> Function(Uri uri);
@@ -24,6 +25,8 @@ class AboutPage extends StatefulWidget {
   final AppVersionLoader? versionLoader;
   final ChangelogLoader? changelogLoader;
   final ExternalUrlLauncher? externalUrlLauncher;
+  final EmulatorSettings? emulatorSettings;
+  final bool? showAppUpdateChannel;
 
   const AboutPage({
     super.key,
@@ -33,6 +36,8 @@ class AboutPage extends StatefulWidget {
     this.versionLoader,
     this.changelogLoader,
     this.externalUrlLauncher,
+    this.emulatorSettings,
+    this.showAppUpdateChannel,
   });
 
   @override
@@ -41,12 +46,41 @@ class AboutPage extends StatefulWidget {
 
 class _AboutPageState extends State<AboutPage> {
   late final Future<String> _version;
+  late final EmulatorSettings _settings =
+      widget.emulatorSettings ?? EmulatorSettings.instance;
   bool _checkingLocally = false;
+
+  bool get _showAppUpdateChannel =>
+      widget.showAppUpdateChannel ?? Platform.isAndroid;
 
   @override
   void initState() {
     super.initState();
     _version = (widget.versionLoader ?? _loadAppVersion)();
+    if (_showAppUpdateChannel) {
+      _settings.addListener(_onSettingsChanged);
+      unawaited(
+        _settings.ensureLoaded().then((_) {
+          if (mounted) {
+            setState(() {});
+          }
+        }),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_showAppUpdateChannel) {
+      _settings.removeListener(_onSettingsChanged);
+    }
+    super.dispose();
+  }
+
+  void _onSettingsChanged() {
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   Future<void> _checkForUpdate() async {
@@ -131,16 +165,31 @@ class _AboutPageState extends State<AboutPage> {
               );
             },
           ),
-          ListTile(
-            leading: const Icon(Icons.bug_report),
-            title: Text(l10n.debug),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () {
-              Navigator.of(
-                context,
-              ).push(MaterialPageRoute(builder: (_) => const DebugToolsPage()));
-            },
-          ),
+          if (_showAppUpdateChannel)
+            ListTile(
+              leading: const Icon(Icons.tune),
+              title: Text(l10n.appUpdateChannel),
+              trailing: DropdownButton<AppUpdateChannel>(
+                value: _settings.updateChannel,
+                isDense: true,
+                underline: const SizedBox.shrink(),
+                items: [
+                  DropdownMenuItem(
+                    value: AppUpdateChannel.stable,
+                    child: Text(l10n.updateChannelStable),
+                  ),
+                  DropdownMenuItem(
+                    value: AppUpdateChannel.preview,
+                    child: Text(l10n.updateChannelPreview),
+                  ),
+                ],
+                onChanged: (channel) {
+                  if (channel != null) {
+                    unawaited(_settings.setUpdateChannel(channel));
+                  }
+                },
+              ),
+            ),
           ListTile(
             leading: const Icon(Icons.system_update_alt),
             title: Text(l10n.checkForUpdates),
@@ -154,17 +203,6 @@ class _AboutPageState extends State<AboutPage> {
             onTap: checkingForUpdate || widget.onCheckForUpdate == null
                 ? null
                 : () => unawaited(_checkForUpdate()),
-          ),
-          ListTile(
-            leading: const Icon(Icons.report_problem_outlined),
-            title: Text(l10n.errorLogs),
-            subtitle: Text(l10n.errorLogsDescription),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () {
-              Navigator.of(
-                context,
-              ).push(MaterialPageRoute(builder: (_) => const ErrorLogPage()));
-            },
           ),
           ListTile(
             leading: const Icon(Icons.feedback_outlined),
@@ -198,16 +236,4 @@ Future<String> _loadAppVersion() async {
 
 Future<bool> _launchExternal(Uri uri) {
   return launchUrl(uri, mode: LaunchMode.externalApplication);
-}
-
-class DebugToolsPage extends StatelessWidget {
-  const DebugToolsPage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.debug)),
-      body: const DebugPage(),
-    );
-  }
 }

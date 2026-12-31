@@ -42,13 +42,17 @@ class EngineLibrary extends ChangeNotifier {
   static final String? platform = enginePlatformForAbi(Abi.current());
 
   Future<void>? _loading;
+  bool _loaded = false;
   InstalledEngine? _installed;
 
   InstalledEngine? get installed => _installed;
   String get version => _installed?.version ?? kBundledEngineVersion;
   int get versionCode => _installed?.versionCode ?? _bundledVersionCode;
 
-  Future<void> ensureLoaded() => _loading ??= _load();
+  Future<void> ensureLoaded() {
+    if (_loaded) return Future<void>.value();
+    return _loading ??= _load();
+  }
 
   Future<void> _load() async {
     try {
@@ -59,6 +63,8 @@ class EngineLibrary extends ChangeNotifier {
     } catch (error, stackTrace) {
       debugPrintStack(stackTrace: stackTrace);
       debugPrint('Failed to load the downloaded engine: $error');
+    } finally {
+      _loaded = true;
     }
   }
 

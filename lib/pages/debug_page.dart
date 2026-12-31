@@ -6,6 +6,19 @@ import 'package:material_ui/material_ui.dart';
 
 import '../l10n/l10n.dart';
 import '../skyengine/skyengine_engine.dart';
+import 'error_log_page.dart';
+
+class DebugToolsPage extends StatelessWidget {
+  const DebugToolsPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(context.l10n.debug)),
+      body: const DebugPage(),
+    );
+  }
+}
 
 class DebugPage extends StatelessWidget {
   const DebugPage({super.key});
@@ -24,6 +37,17 @@ class DebugPage extends StatelessWidget {
             Navigator.of(
               context,
             ).push(MaterialPageRoute(builder: (_) => const DebugKeyTestPage()));
+          },
+        ),
+        ListTile(
+          leading: const Icon(Icons.report_problem_outlined),
+          title: Text(l10n.errorLogs),
+          subtitle: Text(l10n.errorLogsDescription),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () {
+            Navigator.of(
+              context,
+            ).push(MaterialPageRoute(builder: (_) => const ErrorLogPage()));
           },
         ),
       ],
