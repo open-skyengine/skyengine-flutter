@@ -23,7 +23,7 @@ class AppStoreSearchPage extends StatefulWidget {
   final SearchHistoryService searchHistory;
   final String? mrpDir;
   final RunMrpCallback onRunMrp;
-  final Future<void> Function(String path) onDownloaded;
+  final DownloadedMrpCallback onDownloaded;
 
   @override
   State<AppStoreSearchPage> createState() => _AppStoreSearchPageState();

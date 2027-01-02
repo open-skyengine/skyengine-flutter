@@ -58,16 +58,28 @@ void main() {
       '${directory.path}${Platform.pathSeparator}demo_10.mrp',
     );
     downloadedFile.writeAsStringSync('MRP-DATA');
-    final client = _FakeAppStoreClient(downloadResult: downloadedFile);
+    final cachedIconFile = File(
+      '${directory.path}${Platform.pathSeparator}.icon_cache${Platform.pathSeparator}demo.png',
+    );
+    cachedIconFile.parent.createSync(recursive: true);
+    cachedIconFile.writeAsBytesSync(const [1, 2, 3, 4]);
+    final client = _FakeAppStoreClient(
+      downloadResult: downloadedFile,
+      iconResult: cachedIconFile,
+    );
     addTearDown(client.close);
     String? registeredPath;
+    String? registeredIconPath;
     String? runPath;
 
     await tester.pumpWidget(
       _testApp(
         client: client,
         mrpDir: directory.path,
-        onDownloaded: (path) async => registeredPath = path,
+        onDownloaded: (path, {iconPath}) async {
+          registeredPath = path;
+          registeredIconPath = iconPath;
+        },
         onRunMrp: (path, {resolution}) => runPath = path,
       ),
     );
@@ -83,6 +95,7 @@ void main() {
 
     expect(client.downloadCalls, 1);
     expect(registeredPath, downloadedFile.path);
+    expect(registeredIconPath, cachedIconFile.path);
     expect(runPath, downloadedFile.path);
     expect(find.widgetWithText(FilledButton, '运行'), findsOneWidget);
   });
@@ -92,7 +105,7 @@ Widget _testApp({
   required _FakeAppStoreClient client,
   required String mrpDir,
   required RunMrpCallback onRunMrp,
-  Future<void> Function(String path)? onDownloaded,
+  DownloadedMrpCallback? onDownloaded,
 }) {
   return MaterialApp(
     locale: const Locale('zh'),
@@ -103,14 +116,17 @@ Widget _testApp({
       client: client,
       mrpDir: mrpDir,
       onRunMrp: onRunMrp,
-      onDownloaded: onDownloaded ?? (_) async {},
+      onDownloaded: onDownloaded ?? (path, {iconPath}) async {},
     ),
   );
 }
 
 class _FakeAppStoreClient extends AppStoreClient {
-  _FakeAppStoreClient({this.downloadedFile, this.downloadResult})
-    : super(const AppStoreApiConfig());
+  _FakeAppStoreClient({
+    this.downloadedFile,
+    this.downloadResult,
+    this.iconResult,
+  }) : super(const AppStoreApiConfig());
 
   static const app = AppStoreApp(
     id: 1,
@@ -143,7 +159,16 @@ class _FakeAppStoreClient extends AppStoreClient {
 
   final File? downloadedFile;
   final File? downloadResult;
+  final File? iconResult;
   int downloadCalls = 0;
+
+  @override
+  Future<File?> downloadAppIcon({
+    required String? iconUrl,
+    required Directory destinationDir,
+  }) async {
+    return iconResult;
+  }
 
   @override
   Future<PagedResult<AppStoreVersion>> fetchVersions({

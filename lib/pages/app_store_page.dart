@@ -58,7 +58,7 @@ class AppStorePage extends StatefulWidget {
 
   final String? mrpDir;
   final RunMrpCallback onRunMrp;
-  final Future<void> Function(String path) onDownloaded;
+  final DownloadedMrpCallback onDownloaded;
   final AppStoreClient? client;
   final SearchHistoryService? searchHistory;
 

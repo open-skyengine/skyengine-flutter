@@ -10,6 +10,8 @@ import '../services/app_store_api.dart';
 import '../widgets/app_store_app_tile.dart';
 
 typedef RunMrpCallback = void Function(String path, {String? resolution});
+typedef DownloadedMrpCallback =
+    Future<void> Function(String path, {String? iconPath});
 
 class AppStoreAppDetailsPage extends StatefulWidget {
   const AppStoreAppDetailsPage({
@@ -26,7 +28,7 @@ class AppStoreAppDetailsPage extends StatefulWidget {
   final AppStoreClient client;
   final String? mrpDir;
   final RunMrpCallback onRunMrp;
-  final Future<void> Function(String path) onDownloaded;
+  final DownloadedMrpCallback onDownloaded;
   final String? initialResolution;
 
   @override
@@ -127,6 +129,12 @@ class _AppStoreAppDetailsPageState extends State<AppStoreAppDetailsPage> {
     final downloadedFile = _downloadedFile;
     final resolution = _selectedResolution ?? kDefaultMrpResolution.label;
     if (downloadedFile != null && downloadedFile.existsSync()) {
+      final directory = widget.mrpDir;
+      if (directory != null &&
+          widget.app.iconUrl != null &&
+          widget.app.iconUrl!.trim().isNotEmpty) {
+        unawaited(_cacheAndUpdateIcon(downloadedFile.path, directory));
+      }
       widget.onRunMrp(downloadedFile.path, resolution: resolution);
       return;
     }
@@ -134,6 +142,27 @@ class _AppStoreAppDetailsPageState extends State<AppStoreAppDetailsPage> {
       setState(() => _downloadedFile = null);
     }
     await _downloadAndRun();
+  }
+
+  Future<String?> _cacheAppIcon(String directory) async {
+    try {
+      final cached = await widget.client.downloadAppIcon(
+        iconUrl: widget.app.iconUrl,
+        destinationDir: Directory(
+          '$directory${Platform.pathSeparator}.icon_cache',
+        ),
+      );
+      return cached?.path;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _cacheAndUpdateIcon(String mrpPath, String directory) async {
+    final iconPath = await _cacheAppIcon(directory);
+    if (iconPath != null) {
+      await widget.onDownloaded(mrpPath, iconPath: iconPath);
+    }
   }
 
   Future<void> _downloadAndRun() async {
@@ -171,7 +200,8 @@ class _AppStoreAppDetailsPageState extends State<AppStoreAppDetailsPage> {
           }
         },
       );
-      await widget.onDownloaded(downloaded.file.path);
+      final cachedIconPath = await _cacheAppIcon(directory);
+      await widget.onDownloaded(downloaded.file.path, iconPath: cachedIconPath);
       if (!mounted) {
         return;
       }

@@ -38,7 +38,7 @@ typedef OpenMrpStreamProvider = Stream<MrpOpenRequest> Function();
 typedef AppStoreBuilder = Widget Function(
   String? mrpDir,
   AppStoreRunMrp onRunMrp,
-  Future<void> Function(String path) onDownloaded,
+  Future<void> Function(String path, {String? iconPath}) onDownloaded,
 );
 typedef MrpPlayerBuilder = Widget Function(
   MrpOpenRequest request,
@@ -95,8 +95,13 @@ enum _LocalMrpMenuAction { details }
 class _LocalMrpListEntry {
   final LocalMrpFile file;
   final DateTime addedAt;
+  final String? iconPath;
 
-  const _LocalMrpListEntry({required this.file, required this.addedAt});
+  const _LocalMrpListEntry({
+    required this.file,
+    required this.addedAt,
+    this.iconPath,
+  });
 }
 
 class _HomePageState extends State<HomePage> {
@@ -208,7 +213,13 @@ class _HomePageState extends State<HomePage> {
     for (final record in records) {
       final file = _localFiles.readFile(record.path);
       if (file != null) {
-        files.add(_LocalMrpListEntry(file: file, addedAt: record.addedAt));
+        files.add(
+          _LocalMrpListEntry(
+            file: file,
+            addedAt: record.addedAt,
+            iconPath: record.iconPath,
+          ),
+        );
       }
     }
     if (!mounted) {
@@ -295,7 +306,11 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Future<void> _registerMrp(String path, {String? resolution}) async {
+  Future<void> _registerMrp(
+    String path, {
+    String? resolution,
+    String? iconPath,
+  }) async {
     final file = File(path);
     if (!await file.exists()) {
       return;
@@ -304,11 +319,12 @@ class _HomePageState extends State<HomePage> {
       path: file.absolute.path,
       hash: await _localFiles.calculateHash(file.path),
       resolution: MrpResolution.tryParse(resolution)?.label,
+      iconPath: iconPath,
     );
   }
 
-  Future<void> _registerDownloadedMrp(String path) async {
-    await _registerMrp(path);
+  Future<void> _registerDownloadedMrp(String path, {String? iconPath}) async {
+    await _registerMrp(path, iconPath: iconPath);
     await _refreshFileList();
   }
 
@@ -930,7 +946,7 @@ class _HomePageState extends State<HomePage> {
           },
           child: ListTile(
             isThreeLine: true,
-            leading: const Icon(Icons.videogame_asset),
+            leading: _buildLocalMrpIcon(entry.iconPath),
             title: Text(
               file.displayName,
               maxLines: 1,
@@ -960,6 +976,40 @@ class _HomePageState extends State<HomePage> {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildLocalMrpIcon(String? iconPath) {
+    const size = 48.0;
+    if (iconPath != null && iconPath.isNotEmpty) {
+      final iconFile = File(iconPath);
+      if (iconFile.existsSync()) {
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: Image.file(
+            iconFile,
+            width: size,
+            height: size,
+            fit: BoxFit.cover,
+            errorBuilder: (context, error, stackTrace) =>
+                _buildFallbackLocalMrpIcon(size),
+          ),
+        );
+      }
+    }
+    return _buildFallbackLocalMrpIcon(size);
+  }
+
+  Widget _buildFallbackLocalMrpIcon(double size) {
+    return SizedBox.square(
+      dimension: size,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Colors.grey.withValues(alpha: 0.16),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: const Icon(Icons.videogame_asset),
+      ),
     );
   }
 

@@ -286,12 +286,107 @@ void main() {
       });
     }
   });
+
+  testWidgets('Local list renders cached icon image and fallback icon', (
+    WidgetTester tester,
+  ) async {
+    final tempDir = await tester.runAsync(
+      () => Directory.systemTemp.createTemp('skyengine_home_icon_test_'),
+    );
+    if (tempDir == null) {
+      fail('Failed to create temp directory');
+    }
+    final mrpDir = mrpDirectoryForWorkDir(tempDir);
+    await tester.runAsync(() => mrpDir.create(recursive: true));
+    final withIconMrp = File(
+      '${mrpDir.path}${Platform.pathSeparator}with_icon.mrp',
+    );
+    final withoutIconMrp = File(
+      '${mrpDir.path}${Platform.pathSeparator}without_icon.mrp',
+    );
+    final cachedIcon = File(
+      '${mrpDir.path}${Platform.pathSeparator}.icon_cache${Platform.pathSeparator}demo.png',
+    );
+    // Minimal valid 1x1 PNG.
+    const pngBytes = <int>[
+      0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D,
+      0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+      0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00,
+      0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
+      0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49,
+      0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+    ];
+    await tester.runAsync(() async {
+      await withIconMrp.writeAsString('MRP-1');
+      await withoutIconMrp.writeAsString('MRP-2');
+      await cachedIcon.parent.create(recursive: true);
+      await cachedIcon.writeAsBytes(pngBytes);
+    });
+
+    final database = LocalMrpDatabase(
+      databaseFactory: databaseFactoryFfi,
+      databasePathProvider: () async =>
+          '${tempDir.path}${Platform.pathSeparator}$localMrpDatabaseFileName',
+    );
+    await tester.runAsync(() async {
+      await database.open();
+      await database.upsert(
+        path: withIconMrp.path,
+        hash: 'hash-1',
+        addedAt: DateTime(2026, 8, 1, 10),
+        iconPath: cachedIcon.path,
+      );
+      await database.upsert(
+        path: withoutIconMrp.path,
+        hash: 'hash-2',
+        addedAt: DateTime(2026, 8, 1, 9),
+      );
+    });
+
+    try {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: HomePage(
+            workingDirectoryProvider: () async => tempDir,
+            pickMrpFile: () async => null,
+            appStoreBuilder: _buildTestAppStore,
+            playerBuilder: _buildTestPlayer,
+            initialMrpProvider: () async => null,
+            openMrpStreamProvider: () => const Stream<MrpOpenRequest>.empty(),
+            localMrpDatabase: database,
+            themeSettings: ThemeSettings.inMemory(),
+            enableStartupRemoteConfig: false,
+            enableStartupUpdateCheck: false,
+          ),
+        ),
+      );
+      for (
+        var attempt = 0;
+        attempt < 20 && find.text('with_icon').evaluate().isEmpty;
+        attempt++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pump();
+      }
+
+      expect(find.byType(Image), findsOneWidget);
+      expect(find.byIcon(Icons.videogame_asset), findsOneWidget);
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(() async {
+        await database.close();
+        await tempDir.delete(recursive: true);
+      });
+    }
+  });
 }
 
 Widget _buildTestAppStore(
   String? mrpDir,
   AppStoreRunMrp onRunMrp,
-  Future<void> Function(String path) onDownloaded,
+  Future<void> Function(String path, {String? iconPath}) onDownloaded,
 ) {
   return const Center(child: Text('搜索应用'));
 }

@@ -219,7 +219,7 @@ Widget _testApp({
       body: AppStorePage(
         mrpDir: null,
         onRunMrp: (path, {resolution}) {},
-        onDownloaded: (_) async {},
+        onDownloaded: (path, {iconPath}) async {},
         client: client,
         searchHistory: searchHistory,
       ),

@@ -279,6 +279,62 @@ void main() {
       await tempDir.delete(recursive: true);
     }
   });
+
+  test('version 3 database is migrated with icon path support', () async {
+    final tempDir = await Directory.systemTemp.createTemp(
+      'skyengine_local_database_test_',
+    );
+    final mrp = await File(
+      '${tempDir.path}${Platform.pathSeparator}version3.mrp',
+    ).writeAsString('VERSION-3');
+    final icon = await File(
+      '${tempDir.path}${Platform.pathSeparator}icon.png',
+    ).writeAsBytes(const [1, 2, 3]);
+    final databasePath =
+        '${tempDir.path}${Platform.pathSeparator}$localMrpDatabaseFileName';
+    final addedAt = DateTime(2026, 7, 31, 12).millisecondsSinceEpoch;
+    final version3Database = await databaseFactoryFfi.openDatabase(
+      databasePath,
+      options: OpenDatabaseOptions(
+        version: 3,
+        onCreate: (database, version) async {
+          await database.execute('''
+            CREATE TABLE local_mrp_files (
+              path TEXT PRIMARY KEY,
+              hash TEXT NOT NULL,
+              resolution TEXT,
+              added_at INTEGER NOT NULL,
+              keypad_mode TEXT
+            )
+          ''');
+        },
+      ),
+    );
+    await version3Database.insert('local_mrp_files', {
+      'path': mrp.absolute.path,
+      'hash': 'version3-hash',
+      'resolution': '240x320',
+      'added_at': addedAt,
+      'keypad_mode': KeypadMode.numeric.name,
+    });
+    await version3Database.close();
+    final database = _databaseFor(tempDir);
+
+    try {
+      await database.open();
+      await database.updateIconPath(mrp.path, icon.path);
+      await database.upsert(path: mrp.path, hash: 'version3-hash-updated');
+
+      final record = await database.recordForPath(mrp.path);
+      expect(record?.iconPath, icon.absolute.path);
+      expect(record?.hash, 'version3-hash-updated');
+      expect(record?.resolution, '240x320');
+      expect(record?.keypadMode, KeypadMode.numeric);
+    } finally {
+      await database.close();
+      await tempDir.delete(recursive: true);
+    }
+  });
 }
 
 LocalMrpDatabase _databaseFor(Directory directory) {

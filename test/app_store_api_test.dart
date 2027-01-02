@@ -316,6 +316,63 @@ void main() {
     },
   );
 
+  test('AppStoreClient downloads and caches app icons locally', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    var requestCount = 0;
+    final serverDone = () async {
+      await for (final request in server) {
+        requestCount++;
+        if (request.uri.path == '/storage/icons/demo.png') {
+          request.response.headers.contentType = ContentType('image', 'png');
+          request.response.add(const [0x89, 0x50, 0x4E, 0x47]);
+          await request.response.close();
+        } else {
+          request.response.statusCode = HttpStatus.notFound;
+          await request.response.close();
+        }
+      }
+    }();
+    final tempDir = await Directory.systemTemp.createTemp(
+      'skyengine_icon_cache_test_',
+    );
+    final client = AppStoreClient(
+      AppStoreApiConfig(
+        baseUrl: 'http://127.0.0.1:${server.port}/api/app/v1',
+        appId: 'dev-app-key',
+        secret: 'dev-app-secret-change-me',
+      ),
+    );
+
+    try {
+      final first = await client.downloadAppIcon(
+        iconUrl: '/storage/icons/demo.png',
+        destinationDir: tempDir,
+      );
+      expect(first, isNotNull);
+      expect(first!.path.endsWith('.png'), isTrue);
+      expect(await first.readAsBytes(), const [0x89, 0x50, 0x4E, 0x47]);
+      expect(requestCount, 1);
+
+      final second = await client.downloadAppIcon(
+        iconUrl: '/storage/icons/demo.png',
+        destinationDir: tempDir,
+      );
+      expect(second?.path, first.path);
+      expect(requestCount, 1);
+
+      final missing = await client.downloadAppIcon(
+        iconUrl: '/storage/icons/missing.png',
+        destinationDir: tempDir,
+      );
+      expect(missing, isNull);
+    } finally {
+      client.close();
+      await server.close(force: true);
+      await serverDone;
+      await tempDir.delete(recursive: true);
+    }
+  });
+
   test('AppStoreClient cleans installed emulator update packages', () async {
     final tempDir = await Directory.systemTemp.createTemp(
       'skyengine_emulator_cleanup_test_',

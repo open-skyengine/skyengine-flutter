@@ -14,6 +14,7 @@ class LocalMrpRecord {
   final String? resolution;
   final DateTime addedAt;
   final KeypadMode? keypadMode;
+  final String? iconPath;
 
   LocalMrpRecord({
     required this.path,
@@ -21,6 +22,7 @@ class LocalMrpRecord {
     this.resolution,
     DateTime? addedAt,
     this.keypadMode,
+    this.iconPath,
   }) : addedAt = addedAt ?? DateTime.now();
 
   factory LocalMrpRecord.fromMap(Map<String, Object?> map) {
@@ -30,6 +32,7 @@ class LocalMrpRecord {
       resolution: map['resolution'] as String?,
       addedAt: DateTime.fromMillisecondsSinceEpoch(map['added_at']! as int),
       keypadMode: parseKeypadMode(map['keypad_mode'] as String?),
+      iconPath: map['icon_path'] as String?,
     );
   }
 }
@@ -54,7 +57,7 @@ class LocalMrpDatabase {
     final database = await factory.openDatabase(
       path,
       options: OpenDatabaseOptions(
-        version: 3,
+        version: 4,
         onCreate: (database, version) async {
           await database.execute('''
             CREATE TABLE local_mrp_files (
@@ -62,7 +65,8 @@ class LocalMrpDatabase {
               hash TEXT NOT NULL,
               resolution TEXT,
               added_at INTEGER NOT NULL,
-              keypad_mode TEXT
+              keypad_mode TEXT,
+              icon_path TEXT
             )
           ''');
           await database.execute(
@@ -83,6 +87,11 @@ class LocalMrpDatabase {
           if (oldVersion < 3) {
             await database.execute(
               'ALTER TABLE local_mrp_files ADD COLUMN keypad_mode TEXT',
+            );
+          }
+          if (oldVersion < 4) {
+            await database.execute(
+              'ALTER TABLE local_mrp_files ADD COLUMN icon_path TEXT',
             );
           }
         },
@@ -143,15 +152,20 @@ class LocalMrpDatabase {
     String? resolution,
     DateTime? addedAt,
     KeypadMode? keypadMode,
+    String? iconPath,
   }) async {
     final normalizedPath = _normalizePath(path);
+    final normalizedIconPath = iconPath != null && iconPath.trim().isNotEmpty
+        ? _normalizePath(iconPath)
+        : null;
     await _requireDatabase().transaction((transaction) async {
       var effectiveResolution = resolution;
       var effectiveAddedAt = addedAt ?? DateTime.now();
       var effectiveKeypadMode = keypadMode;
+      var effectiveIconPath = normalizedIconPath;
       final rows = await transaction.query(
         'local_mrp_files',
-        columns: ['resolution', 'added_at', 'keypad_mode'],
+        columns: ['resolution', 'added_at', 'keypad_mode', 'icon_path'],
         where: 'path = ?',
         whereArgs: [normalizedPath],
         limit: 1,
@@ -164,6 +178,7 @@ class LocalMrpDatabase {
         effectiveKeypadMode ??= parseKeypadMode(
           rows.single['keypad_mode'] as String?,
         );
+        effectiveIconPath ??= rows.single['icon_path'] as String?;
       }
       await transaction.insert('local_mrp_files', {
         'path': normalizedPath,
@@ -171,6 +186,7 @@ class LocalMrpDatabase {
         'resolution': effectiveResolution,
         'added_at': effectiveAddedAt.millisecondsSinceEpoch,
         'keypad_mode': effectiveKeypadMode?.name,
+        'icon_path': effectiveIconPath,
       }, conflictAlgorithm: ConflictAlgorithm.replace);
     });
   }
@@ -188,6 +204,18 @@ class LocalMrpDatabase {
     await _requireDatabase().update(
       'local_mrp_files',
       {'keypad_mode': keypadMode.name},
+      where: 'path = ?',
+      whereArgs: [_normalizePath(path)],
+    );
+  }
+
+  Future<void> updateIconPath(String path, String? iconPath) async {
+    final normalizedIconPath = iconPath != null && iconPath.trim().isNotEmpty
+        ? _normalizePath(iconPath)
+        : null;
+    await _requireDatabase().update(
+      'local_mrp_files',
+      {'icon_path': normalizedIconPath},
       where: 'path = ?',
       whereArgs: [_normalizePath(path)],
     );
@@ -242,6 +270,9 @@ class LocalMrpDatabase {
       'resolution': record.resolution,
       'added_at': record.addedAt.millisecondsSinceEpoch,
       'keypad_mode': record.keypadMode?.name,
+      'icon_path': record.iconPath != null && record.iconPath!.trim().isNotEmpty
+          ? _normalizePath(record.iconPath!)
+          : null,
     };
   }
 

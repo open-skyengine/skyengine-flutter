@@ -852,6 +852,71 @@ class AppStoreClient {
 
   Uri resolveAssetUri(String pathOrUrl) => _resolveApiUri(pathOrUrl);
 
+  Future<File?> downloadAppIcon({
+    required String? iconUrl,
+    required Directory destinationDir,
+  }) async {
+    final trimmed = iconUrl?.trim();
+    if (trimmed == null || trimmed.isEmpty) {
+      return null;
+    }
+
+    final uri = resolveAssetUri(trimmed);
+    if (!await destinationDir.exists()) {
+      await destinationDir.create(recursive: true);
+    }
+
+    final target = File(
+      '${destinationDir.path}${Platform.pathSeparator}'
+      '${_cachedIconFileName(uri)}',
+    );
+    if (await target.exists() && await target.length() > 0) {
+      return target;
+    }
+
+    final tempFile = File('${target.path}.download');
+    try {
+      final request = await _httpClient.getUrl(uri);
+      final response = await request.close();
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        await response.drain<void>();
+        return null;
+      }
+      await _writeResponseToFile(response, tempFile, totalBytes: -1);
+      if (!await tempFile.exists() || await tempFile.length() == 0) {
+        if (await tempFile.exists()) {
+          await tempFile.delete();
+        }
+        return null;
+      }
+      if (await target.exists()) {
+        await target.delete();
+      }
+      return await tempFile.rename(target.path);
+    } catch (_) {
+      if (await tempFile.exists()) {
+        try {
+          await tempFile.delete();
+        } catch (_) {}
+      }
+      return null;
+    }
+  }
+
+  String _cachedIconFileName(Uri uri) {
+    final digest = sha256.convert(utf8.encode(uri.toString())).toString();
+    final path = uri.path;
+    final dotIndex = path.lastIndexOf('.');
+    var extension = '.img';
+    if (dotIndex != -1 && dotIndex < path.length - 1) {
+      final candidate = path.substring(dotIndex).toLowerCase();
+      if (RegExp(r'^\.[a-z0-9]{1,8}$').hasMatch(candidate)) {
+        extension = candidate;
+      }
+    }
+    return '$digest$extension';
+  }
+
   AppStorePackage? _packageForResolution(
     AppStoreVersion version,
     String resolution,
