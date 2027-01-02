@@ -10,6 +10,7 @@ import '../services/engine_update.dart';
 typedef EngineInstaller = Future<void> Function(
   EngineUpdate update, {
   ValueChanged<double>? onProgress,
+  EngineDownloadCancelToken? cancelToken,
 });
 
 bool _checking = false;
@@ -91,27 +92,56 @@ class EngineUpdateDialog extends StatefulWidget {
 class _EngineUpdateDialogState extends State<EngineUpdateDialog> {
   double? _progress;
   bool _failed = false;
+  EngineDownloadCancelToken? _cancelToken;
+
+  @override
+  void dispose() {
+    _cancelToken?.cancel();
+    super.dispose();
+  }
+
+  void _cancelDownload() {
+    _cancelToken?.cancel();
+    if (mounted) {
+      Navigator.of(context).pop(false);
+    }
+  }
 
   Future<void> _install() async {
+    final cancelToken = EngineDownloadCancelToken();
     setState(() {
       _progress = 0;
       _failed = false;
+      _cancelToken = cancelToken;
     });
     try {
       await widget.install(
         widget.update,
         onProgress: (value) {
-          if (mounted) setState(() => _progress = value);
+          if (mounted && !cancelToken.isCancelled) {
+            setState(() => _progress = value);
+          }
         },
+        cancelToken: cancelToken,
       );
-      if (mounted) Navigator.of(context).pop(true);
+      if (mounted && !cancelToken.isCancelled) {
+        Navigator.of(context).pop(true);
+      }
+    } on EngineDownloadCancelledException {
+      if (mounted) {
+        Navigator.of(context).pop(false);
+      }
     } catch (error, stackTrace) {
+      if (cancelToken.isCancelled) {
+        return;
+      }
       debugPrintStack(stackTrace: stackTrace);
       debugPrint('Failed to install engine update: $error');
       if (mounted) {
         setState(() {
           _progress = null;
           _failed = true;
+          _cancelToken = null;
         });
       }
     }
@@ -140,7 +170,12 @@ class _EngineUpdateDialogState extends State<EngineUpdateDialog> {
                 ],
               ),
         actions: progress != null
-            ? null
+            ? [
+                TextButton(
+                  onPressed: _cancelDownload,
+                  child: Text(l10n.cancel),
+                ),
+              ]
             : [
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(false),

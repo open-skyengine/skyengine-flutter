@@ -158,6 +158,53 @@ void main() {
     expect((await library().reload()).installed, isNull);
     expect(fileNames(), isEmpty);
   });
+
+  test('cancels an in-flight download without trying fallback mirrors', () async {
+    final cancelToken = EngineDownloadCancelToken();
+    final slowServer = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final slowRequests = <String>[];
+    slowServer.listen((request) async {
+      slowRequests.add(request.uri.path);
+      request.response.bufferOutput = false;
+      request.response.add(engine.sublist(0, 100));
+      await request.response.flush();
+      // Keep the response open until cancelled.
+      await Future<void>.delayed(const Duration(seconds: 5));
+      try {
+        await request.response.close();
+      } catch (_) {}
+    });
+
+    try {
+      final engines = library();
+      final slowUpdate = EngineUpdate(
+        version: 'v0.2.0',
+        versionCode: 60,
+        urls: [
+          Uri.parse('http://127.0.0.1:${slowServer.port}/slow'),
+          Uri.parse('http://127.0.0.1:${server.port}/engine'),
+        ],
+        size: engine.length,
+        sha256: crypto.sha256.convert(engine).toString(),
+      );
+
+      await expectLater(
+        engines.install(
+          slowUpdate,
+          cancelToken: cancelToken,
+          onProgress: (_) => cancelToken.cancel(),
+        ),
+        throwsA(isA<EngineDownloadCancelledException>()),
+      );
+
+      expect(slowRequests, ['/slow']);
+      expect(requests, isEmpty);
+      expect(engines.installed, isNull);
+      expect(fileNames(), isEmpty);
+    } finally {
+      await slowServer.close(force: true);
+    }
+  });
 }
 
 extension on EngineLibrary {

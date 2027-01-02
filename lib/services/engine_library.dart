@@ -12,6 +12,42 @@ import 'github_release.dart';
 
 const _stateFileName = 'current.json';
 
+class EngineDownloadCancelledException implements Exception {
+  const EngineDownloadCancelledException();
+
+  @override
+  String toString() => 'Engine download cancelled';
+}
+
+class EngineDownloadCancelToken {
+  bool _cancelled = false;
+  final List<VoidCallback> _listeners = [];
+
+  bool get isCancelled => _cancelled;
+
+  void cancel() {
+    if (_cancelled) return;
+    _cancelled = true;
+    final callbacks = List<VoidCallback>.of(_listeners);
+    _listeners.clear();
+    for (final callback in callbacks) {
+      callback();
+    }
+  }
+
+  void addListener(VoidCallback listener) {
+    if (_cancelled) {
+      listener();
+    } else {
+      _listeners.add(listener);
+    }
+  }
+
+  void removeListener(VoidCallback listener) {
+    _listeners.remove(listener);
+  }
+}
+
 class InstalledEngine {
   final String path;
   final String version;
@@ -99,8 +135,11 @@ class EngineLibrary extends ChangeNotifier {
   Future<void> install(
     EngineUpdate update, {
     ValueChanged<double>? onProgress,
+    EngineDownloadCancelToken? cancelToken,
   }) async {
+    _throwIfCancelled(cancelToken);
     await ensureLoaded();
+    _throwIfCancelled(cancelToken);
     final directory = await _directoryProvider();
     await directory.create(recursive: true);
     final extension = Platform.isWindows ? 'dll' : 'so';
@@ -110,9 +149,20 @@ class EngineLibrary extends ChangeNotifier {
     );
     if (!await fileMatches(target, update.size, update.sha256)) {
       final partial = _fileIn(directory, 'download.part');
-      await _download(update, partial, onProgress);
-      await partial.rename(target.path);
+      try {
+        await _download(update, partial, onProgress, cancelToken);
+        _throwIfCancelled(cancelToken);
+        await partial.rename(target.path);
+      } on EngineDownloadCancelledException {
+        if (await partial.exists()) {
+          try {
+            await partial.delete();
+          } catch (_) {}
+        }
+        rethrow;
+      }
     }
+    _throwIfCancelled(cancelToken);
     _probe(target.path);
 
     final state = _fileIn(directory, '$_stateFileName.part');
@@ -148,14 +198,22 @@ class EngineLibrary extends ChangeNotifier {
     EngineUpdate update,
     File target,
     ValueChanged<double>? onProgress,
+    EngineDownloadCancelToken? cancelToken,
   ) async {
     Object? failure;
     for (final url in update.urls) {
+      _throwIfCancelled(cancelToken);
       try {
-        await _downloadFrom(url, update.size, target, onProgress);
+        await _downloadFrom(url, update.size, target, onProgress, cancelToken);
+        _throwIfCancelled(cancelToken);
         if (await fileMatches(target, update.size, update.sha256)) return;
         throw const FormatException('Engine digest mismatch');
+      } on EngineDownloadCancelledException {
+        rethrow;
       } catch (error) {
+        if (cancelToken?.isCancelled ?? false) {
+          throw const EngineDownloadCancelledException();
+        }
         debugPrint('Failed to download the engine from $url: $error');
         failure = error;
       }
@@ -168,28 +226,50 @@ class EngineLibrary extends ChangeNotifier {
     int size,
     File target,
     ValueChanged<double>? onProgress,
+    EngineDownloadCancelToken? cancelToken,
   ) async {
+    _throwIfCancelled(cancelToken);
     const timeout = Duration(seconds: 15);
     final client = HttpClient()..connectionTimeout = timeout;
+    void abortClient() => client.close(force: true);
+    cancelToken?.addListener(abortClient);
     final output = await target.open(mode: FileMode.write);
     try {
+      _throwIfCancelled(cancelToken);
       final request = await client.getUrl(url).timeout(timeout);
+      _throwIfCancelled(cancelToken);
       final response = await request.close().timeout(timeout);
       if (response.statusCode != HttpStatus.ok) {
         throw HttpException('HTTP ${response.statusCode}', uri: url);
       }
       var received = 0;
       await for (final chunk in response.timeout(timeout)) {
+        _throwIfCancelled(cancelToken);
         received += chunk.length;
         if (received > size) {
           throw const FormatException('Engine is larger than expected');
         }
         await output.writeFrom(chunk);
-        onProgress?.call(received / size);
+        if (!(cancelToken?.isCancelled ?? false)) {
+          onProgress?.call(received / size);
+        }
       }
+      _throwIfCancelled(cancelToken);
+    } catch (_) {
+      if (cancelToken?.isCancelled ?? false) {
+        throw const EngineDownloadCancelledException();
+      }
+      rethrow;
     } finally {
+      cancelToken?.removeListener(abortClient);
       await output.close();
       client.close(force: true);
+    }
+  }
+
+  void _throwIfCancelled(EngineDownloadCancelToken? cancelToken) {
+    if (cancelToken?.isCancelled ?? false) {
+      throw const EngineDownloadCancelledException();
     }
   }
 

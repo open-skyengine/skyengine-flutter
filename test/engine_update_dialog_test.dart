@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:skyengine/services/engine_library.dart';
 import 'package:skyengine/services/engine_update.dart';
 import 'package:skyengine/widgets/engine_update_dialog.dart';
 
@@ -43,7 +44,7 @@ void main() {
   ) async {
     final installing = Completer<void>();
     late ValueChanged<double> report;
-    final result = await open(tester, (_, {onProgress}) {
+    final result = await open(tester, (_, {onProgress, cancelToken}) {
       report = onProgress!;
       return installing.future;
     });
@@ -57,6 +58,7 @@ void main() {
     await tester.pump();
     expect(find.text('正在下载 42%'), findsOneWidget);
     expect(find.text('稍后'), findsNothing);
+    expect(find.text('取消'), findsOneWidget);
 
     installing.complete();
     await tester.pumpAndSettle();
@@ -64,9 +66,29 @@ void main() {
     expect(await result, isTrue);
   });
 
+  testWidgets('allows cancelling while downloading', (tester) async {
+    final installing = Completer<void>();
+    EngineDownloadCancelToken? capturedToken;
+    final result = await open(tester, (_, {onProgress, cancelToken}) {
+      capturedToken = cancelToken;
+      return installing.future;
+    });
+
+    await tester.tap(find.text('更新'));
+    await tester.pump();
+    expect(find.text('取消'), findsOneWidget);
+
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+
+    expect(capturedToken?.isCancelled, isTrue);
+    expect(find.byType(EngineUpdateDialog), findsNothing);
+    expect(await result, isFalse);
+  });
+
   testWidgets('offers a retry after a failure', (tester) async {
     var attempts = 0;
-    final result = await open(tester, (_, {onProgress}) async {
+    final result = await open(tester, (_, {onProgress, cancelToken}) async {
       attempts += 1;
       if (attempts == 1) throw StateError('offline');
     });
