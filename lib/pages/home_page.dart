@@ -15,11 +15,13 @@ import '../services/emulator_settings.dart';
 import '../services/emulator_update_checker.dart';
 import '../services/error_log.dart';
 import '../services/github_app_update.dart';
+import '../services/local_folder_browser.dart';
 import '../services/local_mrp_database.dart';
 import '../services/local_mrp_files.dart';
 import '../services/theme_settings.dart';
 import '../widgets/engine_update_dialog.dart';
 import 'error_log_page.dart';
+import 'local_folder_browser_page.dart';
 import 'settings_page.dart';
 
 typedef AppStoreRunMrp = void Function(String path, {String? resolution});
@@ -60,6 +62,7 @@ class HomePage extends StatefulWidget {
   final InitialMrpProvider initialMrpProvider;
   final OpenMrpStreamProvider openMrpStreamProvider;
   final LocalMrpDatabase? localMrpDatabase;
+  final LocalFolderBrowser? localFolderBrowser;
   final ThemeSettings? themeSettings;
   final bool enableStartupRemoteConfig;
   final bool enableStartupUpdateCheck;
@@ -73,6 +76,7 @@ class HomePage extends StatefulWidget {
     this.initialMrpProvider = _defaultInitialMrpProvider,
     this.openMrpStreamProvider = _defaultOpenMrpStreamProvider,
     this.localMrpDatabase,
+    this.localFolderBrowser,
     this.themeSettings,
     this.enableStartupRemoteConfig = true,
     this.enableStartupUpdateCheck = true,
@@ -260,6 +264,30 @@ class _HomePageState extends State<HomePage> {
     await source.copy(dest.path);
     await _registerMrp(dest.path);
     await _refreshFileList();
+  }
+
+  Future<void> _openLocalFolderBrowser() async {
+    final mrpDir = _mrpDir;
+    if (mrpDir == null) return;
+    final browser =
+        widget.localFolderBrowser ?? createDefaultLocalFolderBrowser();
+    final existingFileNames = _mrpFiles
+        .map((entry) => entry.file.fileName)
+        .toSet();
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => LocalFolderBrowserPage(
+          browser: browser,
+          mrpDir: mrpDir,
+          existingFileNames: existingFileNames,
+          onImported: (path) async {
+            await _registerMrp(path);
+            await _refreshFileList();
+          },
+          onRunMrp: _runMrp,
+        ),
+      ),
+    );
   }
 
   void _runMrp(String path, {String? resolution}) {
@@ -847,12 +875,18 @@ class _HomePageState extends State<HomePage> {
           : AppBar(
               title: const Text('SkyEngine'),
               actions: [
-                if (_selectedIndex == 0)
+                if (_selectedIndex == 0) ...[
+                  IconButton(
+                    onPressed: _openLocalFolderBrowser,
+                    tooltip: context.l10n.browseLocalFolder,
+                    icon: const Icon(Icons.folder_open),
+                  ),
                   IconButton(
                     onPressed: _pickAndCopyMrp,
                     tooltip: context.l10n.importMrpFile,
                     icon: const Icon(Icons.add),
                   ),
+                ],
                 if (_selectedIndex == 2)
                   IconButton(
                     tooltip: Theme.of(context).brightness == Brightness.dark

@@ -530,4 +530,67 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get down => '下';
+
+  @override
+  String get browseLocalFolder => '浏览本地文件夹';
+
+  @override
+  String get localFolder => '本地文件夹';
+
+  @override
+  String get chooseFolder => '选择文件夹';
+
+  @override
+  String get switchFolder => '切换文件夹';
+
+  @override
+  String get chooseFolderPrompt => '请选择包含 MRP 文件的本地文件夹';
+
+  @override
+  String get folderEmptyNoMrp => '当前文件夹没有 MRP 文件';
+
+  @override
+  String get folderLoadFailed => '读取文件夹失败';
+
+  @override
+  String get filterMrpHint => '按名称、文件名或厂商筛选';
+
+  @override
+  String get imported => '已导入';
+
+  @override
+  String get importToLocal => '导入到本地';
+
+  @override
+  String get importAndRun => '导入并运行';
+
+  @override
+  String importSelected(int count) {
+    return '导入所选 ($count)';
+  }
+
+  @override
+  String selectedCount(int count) {
+    return '已选 $count 项';
+  }
+
+  @override
+  String get selectAll => '全选';
+
+  @override
+  String get multiSelect => '多选';
+
+  @override
+  String importedMrpCount(int count) {
+    return '已导入 $count 个 MRP 文件';
+  }
+
+  @override
+  String get importFailed => '导入失败';
+
+  @override
+  String get fileSize => '文件大小';
+
+  @override
+  String get mrpPreview => 'MRP 信息预览';
 }

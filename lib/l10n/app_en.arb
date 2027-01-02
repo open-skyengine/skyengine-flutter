@@ -208,5 +208,33 @@
   "goToNotificationSettings": "Open settings",
   "allowInstallThenContinue": "Installation will continue after permission is granted",
   "storeEndReached": "You've reached the end",
-  "down": "Down"
+  "down": "Down",
+  "browseLocalFolder": "Browse local folder",
+  "localFolder": "Local folder",
+  "chooseFolder": "Choose folder",
+  "switchFolder": "Switch folder",
+  "chooseFolderPrompt": "Choose a local folder containing MRP files",
+  "folderEmptyNoMrp": "No MRP files in this folder",
+  "folderLoadFailed": "Failed to read folder",
+  "filterMrpHint": "Filter by name, filename, or vendor",
+  "imported": "Imported",
+  "importToLocal": "Import",
+  "importAndRun": "Import and run",
+  "importSelected": "Import selected ({count})",
+  "@importSelected": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "selectedCount": "{count} selected",
+  "@selectedCount": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "selectAll": "Select all",
+  "multiSelect": "Multi-select",
+  "importedMrpCount": "Imported {count} MRP file(s)",
+  "@importedMrpCount": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "importFailed": "Import failed",
+  "fileSize": "File size",
+  "mrpPreview": "MRP Preview"
 }

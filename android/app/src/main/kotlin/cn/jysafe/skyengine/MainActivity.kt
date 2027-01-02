@@ -1,6 +1,7 @@
 package cn.jysafe.skyengine
 
 import android.Manifest
+import android.app.Activity
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.ActivityNotFoundException
@@ -16,6 +17,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.provider.Settings
 import android.os.VibrationEffect
@@ -39,6 +41,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
 import java.security.MessageDigest
+import java.util.concurrent.Executors
 import java.util.zip.ZipInputStream
 
 class MainActivity : FlutterActivity() {
@@ -53,6 +56,8 @@ class MainActivity : FlutterActivity() {
     private var pendingInstallApk: File? = null
     private var pendingUpdateDownloadResult: MethodChannel.Result? = null
     private var pendingNotificationPermissionResult: MethodChannel.Result? = null
+    private var pendingFolderPickResult: MethodChannel.Result? = null
+    private val folderBrowserExecutor = Executors.newSingleThreadExecutor()
     private var updateDownloadReceiverRegistered = false
     private var activityResumed = false
     private var hardwareKeyCaptureEnabled = false
@@ -295,6 +300,102 @@ class MainActivity : FlutterActivity() {
                 }
             }
 
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, FOLDER_BROWSER_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    METHOD_PICK_FOLDER -> {
+                        if (pendingFolderPickResult != null) {
+                            result.error(
+                                ERROR_FOLDER_BROWSER_FAILED,
+                                "Folder picker already active",
+                                null,
+                            )
+                            return@setMethodCallHandler
+                        }
+                        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+                            addFlags(
+                                Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION,
+                            )
+                        }
+                        try {
+                            pendingFolderPickResult = result
+                            @Suppress("DEPRECATION")
+                            startActivityForResult(intent, FOLDER_PICK_REQUEST_CODE)
+                        } catch (error: Exception) {
+                            pendingFolderPickResult = null
+                            result.error(
+                                ERROR_FOLDER_BROWSER_FAILED,
+                                error.message ?: error.javaClass.simpleName,
+                                error.javaClass.name,
+                            )
+                        }
+                    }
+                    METHOD_LIST_ENTRIES -> {
+                        val treeId = call.argument<String>(ARG_TREE_ID)
+                        val documentId = call.argument<String>(ARG_DOCUMENT_ID)
+                        if (treeId.isNullOrBlank() || documentId.isNullOrBlank()) {
+                            result.error(
+                                ERROR_BAD_ARGUMENTS,
+                                "Missing $ARG_TREE_ID or $ARG_DOCUMENT_ID",
+                                null,
+                            )
+                            return@setMethodCallHandler
+                        }
+                        folderBrowserExecutor.execute {
+                            try {
+                                val entries = listSafFolderEntries(treeId, documentId)
+                                runOnUiThread { result.success(entries) }
+                            } catch (error: Exception) {
+                                runOnUiThread {
+                                    result.error(
+                                        ERROR_FOLDER_BROWSER_FAILED,
+                                        error.message ?: error.javaClass.simpleName,
+                                        error.javaClass.name,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    METHOD_COPY_TO_FILE -> {
+                        val treeId = call.argument<String>(ARG_TREE_ID)
+                        val documentId = call.argument<String>(ARG_DOCUMENT_ID)
+                        val destinationPath = call.argument<String>(ARG_DESTINATION_PATH)
+                        if (
+                            treeId.isNullOrBlank() ||
+                            documentId.isNullOrBlank() ||
+                            destinationPath.isNullOrBlank()
+                        ) {
+                            result.error(
+                                ERROR_BAD_ARGUMENTS,
+                                "Missing copy arguments",
+                                null,
+                            )
+                            return@setMethodCallHandler
+                        }
+                        folderBrowserExecutor.execute {
+                            try {
+                                val copiedPath = copySafDocumentToFile(
+                                    treeId,
+                                    documentId,
+                                    File(destinationPath),
+                                )
+                                runOnUiThread { result.success(copiedPath) }
+                            } catch (error: Exception) {
+                                runOnUiThread {
+                                    result.error(
+                                        ERROR_FOLDER_BROWSER_FAILED,
+                                        error.message ?: error.javaClass.simpleName,
+                                        error.javaClass.name,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, APP_UPDATE_CHANNEL)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -475,7 +576,156 @@ class MainActivity : FlutterActivity() {
             updateDownloadReceiverRegistered = false
         }
         pendingUpdateDownloadResult = null
+        pendingFolderPickResult = null
+        folderBrowserExecutor.shutdownNow()
         super.onDestroy()
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == FOLDER_PICK_REQUEST_CODE) {
+            val result = pendingFolderPickResult
+            pendingFolderPickResult = null
+            if (result == null) {
+                return
+            }
+            val treeUri = if (resultCode == Activity.RESULT_OK) data?.data else null
+            if (treeUri == null) {
+                result.success(null)
+                return
+            }
+            try {
+                contentResolver.takePersistableUriPermission(
+                    treeUri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+            } catch (_: SecurityException) {
+            }
+            val rootDocId = DocumentsContract.getTreeDocumentId(treeUri)
+            val displayName = resolveSafDocumentName(treeUri, rootDocId)
+            result.success(
+                mapOf(
+                    "id" to rootDocId,
+                    "treeId" to treeUri.toString(),
+                    "name" to displayName,
+                ),
+            )
+            return
+        }
+        super.onActivityResult(requestCode, resultCode, data)
+    }
+
+    private fun resolveSafDocumentName(treeUri: Uri, documentId: String): String {
+        val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId)
+        try {
+            contentResolver.query(
+                docUri,
+                arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME),
+                null,
+                null,
+                null,
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val name = cursor.getString(0)
+                    if (!name.isNullOrBlank()) {
+                        return name
+                    }
+                }
+            }
+        } catch (_: Exception) {
+        }
+        return documentId.substringAfterLast('/').substringAfterLast(':').ifBlank { documentId }
+    }
+
+    private fun listSafFolderEntries(
+        treeId: String,
+        parentDocumentId: String,
+    ): List<Map<String, Any?>> {
+        val treeUri = Uri.parse(treeId)
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(
+            treeUri,
+            parentDocumentId,
+        )
+        val projection = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+            DocumentsContract.Document.COLUMN_SIZE,
+            DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+        )
+        val results = mutableListOf<Map<String, Any?>>()
+        contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
+            val idIdx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+            val nameIdx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+            val mimeIdx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
+            val sizeIdx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE)
+            val modIdx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
+
+            while (cursor.moveToNext()) {
+                val docId = if (idIdx >= 0) cursor.getString(idIdx) else null
+                val name = if (nameIdx >= 0) cursor.getString(nameIdx) else null
+                val mime = if (mimeIdx >= 0) cursor.getString(mimeIdx) else null
+                if (docId.isNullOrBlank() || name.isNullOrBlank() || name.startsWith(".")) {
+                    continue
+                }
+                val isDirectory = mime == DocumentsContract.Document.MIME_TYPE_DIR
+                if (!isDirectory && !name.lowercase().endsWith(MRP_EXTENSION)) {
+                    continue
+                }
+                val size = if (sizeIdx >= 0 && !cursor.isNull(sizeIdx)) cursor.getLong(sizeIdx) else null
+                val modifiedAt = if (modIdx >= 0 && !cursor.isNull(modIdx)) cursor.getLong(modIdx) else null
+                val headerBytes = if (!isDirectory) {
+                    readSafHeaderBytes(treeUri, docId)
+                } else {
+                    null
+                }
+                results.add(
+                    mapOf(
+                        "id" to docId,
+                        "name" to name,
+                        "isDirectory" to isDirectory,
+                        "size" to size,
+                        "modifiedAt" to modifiedAt,
+                        "headerBytes" to headerBytes,
+                    ),
+                )
+            }
+        }
+        return results
+    }
+
+    private fun readSafHeaderBytes(treeUri: Uri, documentId: String): ByteArray? {
+        val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId)
+        return try {
+            contentResolver.openInputStream(docUri)?.use { input ->
+                val buffer = ByteArray(MRP_HEADER_BYTES)
+                var totalRead = 0
+                while (totalRead < buffer.size) {
+                    val read = input.read(buffer, totalRead, buffer.size - totalRead)
+                    if (read <= 0) break
+                    totalRead += read
+                }
+                if (totalRead == buffer.size) buffer else buffer.copyOf(totalRead)
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun copySafDocumentToFile(
+        treeId: String,
+        documentId: String,
+        destination: File,
+    ): String {
+        val treeUri = Uri.parse(treeId)
+        val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId)
+        destination.parentFile?.mkdirs()
+        contentResolver.openInputStream(docUri)?.use { input ->
+            FileOutputStream(destination).use { output ->
+                input.copyTo(output)
+            }
+        } ?: throw IllegalStateException("Unable to open document stream")
+        return destination.absolutePath
     }
 
     override fun onRequestPermissionsResult(
@@ -1345,6 +1595,15 @@ class MainActivity : FlutterActivity() {
         const val UPDATE_NOTIFICATION_CHANNEL_ID = "app_update"
         const val UPDATE_NOTIFICATION_ID = 1001
         const val NOTIFICATION_PERMISSION_REQUEST_CODE = 2001
+        const val FOLDER_PICK_REQUEST_CODE = 2002
+        const val FOLDER_BROWSER_CHANNEL = "skyengine/folder_browser"
+        const val METHOD_PICK_FOLDER = "pickFolder"
+        const val METHOD_LIST_ENTRIES = "listEntries"
+        const val METHOD_COPY_TO_FILE = "copyToFile"
+        const val ARG_TREE_ID = "treeId"
+        const val ARG_DOCUMENT_ID = "documentId"
+        const val ERROR_FOLDER_BROWSER_FAILED = "FOLDER_BROWSER_FAILED"
+        const val MRP_HEADER_BYTES = 208
         const val MRP_OPEN_CHANNEL = "skyengine/mrp_open"
         const val METHOD_GET_INITIAL_MRP = "getInitialMrp"
         const val METHOD_OPEN_MRP = "openMrp"

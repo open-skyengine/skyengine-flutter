@@ -545,4 +545,67 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get down => 'Down';
+
+  @override
+  String get browseLocalFolder => 'Browse local folder';
+
+  @override
+  String get localFolder => 'Local folder';
+
+  @override
+  String get chooseFolder => 'Choose folder';
+
+  @override
+  String get switchFolder => 'Switch folder';
+
+  @override
+  String get chooseFolderPrompt => 'Choose a local folder containing MRP files';
+
+  @override
+  String get folderEmptyNoMrp => 'No MRP files in this folder';
+
+  @override
+  String get folderLoadFailed => 'Failed to read folder';
+
+  @override
+  String get filterMrpHint => 'Filter by name, filename, or vendor';
+
+  @override
+  String get imported => 'Imported';
+
+  @override
+  String get importToLocal => 'Import';
+
+  @override
+  String get importAndRun => 'Import and run';
+
+  @override
+  String importSelected(int count) {
+    return 'Import selected ($count)';
+  }
+
+  @override
+  String selectedCount(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String get selectAll => 'Select all';
+
+  @override
+  String get multiSelect => 'Multi-select';
+
+  @override
+  String importedMrpCount(int count) {
+    return 'Imported $count MRP file(s)';
+  }
+
+  @override
+  String get importFailed => 'Import failed';
+
+  @override
+  String get fileSize => 'File size';
+
+  @override
+  String get mrpPreview => 'MRP Preview';
 }

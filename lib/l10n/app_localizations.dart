@@ -1078,6 +1078,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Down'**
   String get down;
+
+  /// No description provided for @browseLocalFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse local folder'**
+  String get browseLocalFolder;
+
+  /// No description provided for @localFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Local folder'**
+  String get localFolder;
+
+  /// No description provided for @chooseFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose folder'**
+  String get chooseFolder;
+
+  /// No description provided for @switchFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch folder'**
+  String get switchFolder;
+
+  /// No description provided for @chooseFolderPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a local folder containing MRP files'**
+  String get chooseFolderPrompt;
+
+  /// No description provided for @folderEmptyNoMrp.
+  ///
+  /// In en, this message translates to:
+  /// **'No MRP files in this folder'**
+  String get folderEmptyNoMrp;
+
+  /// No description provided for @folderLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to read folder'**
+  String get folderLoadFailed;
+
+  /// No description provided for @filterMrpHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter by name, filename, or vendor'**
+  String get filterMrpHint;
+
+  /// No description provided for @imported.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported'**
+  String get imported;
+
+  /// No description provided for @importToLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Import'**
+  String get importToLocal;
+
+  /// No description provided for @importAndRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Import and run'**
+  String get importAndRun;
+
+  /// No description provided for @importSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Import selected ({count})'**
+  String importSelected(int count);
+
+  /// No description provided for @selectedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected'**
+  String selectedCount(int count);
+
+  /// No description provided for @selectAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Select all'**
+  String get selectAll;
+
+  /// No description provided for @multiSelect.
+  ///
+  /// In en, this message translates to:
+  /// **'Multi-select'**
+  String get multiSelect;
+
+  /// No description provided for @importedMrpCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported {count} MRP file(s)'**
+  String importedMrpCount(int count);
+
+  /// No description provided for @importFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Import failed'**
+  String get importFailed;
+
+  /// No description provided for @fileSize.
+  ///
+  /// In en, this message translates to:
+  /// **'File size'**
+  String get fileSize;
+
+  /// No description provided for @mrpPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'MRP Preview'**
+  String get mrpPreview;
 }
 
 class _AppLocalizationsDelegate

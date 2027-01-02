@@ -120,25 +120,29 @@ class LocalMrpFiles {
       final raf = file.openSync();
       final bytes = raf.readSync(_mrpHeaderLength);
       raf.closeSync();
-      if (bytes.length < _mrpHeaderLength || !_hasMrpgMagic(bytes)) {
-        return const MrpMetadata();
-      }
-
-      return MrpMetadata(
-        fileHeaderName: _readMrpString(bytes, 16, 12),
-        name: _readMrpString(bytes, 28, 24),
-        appId: _readInt32Le(bytes, 68),
-        version: _readInt32Le(bytes, 72),
-        vendor: _readMrpString(bytes, 88, 40),
-        description: _readMrpString(bytes, 128, 64),
-        screenWidth: _readUint16Le(bytes, 204),
-        screenHeight: _readUint16Le(bytes, 206),
-        validHeader: true,
-      );
+      return parseMrpMetadataBytes(bytes);
     } catch (_) {
       return const MrpMetadata();
     }
   }
+}
+
+MrpMetadata parseMrpMetadataBytes(Uint8List bytes) {
+  if (bytes.length < _mrpHeaderLength || !_hasMrpgMagic(bytes)) {
+    return const MrpMetadata();
+  }
+
+  return MrpMetadata(
+    fileHeaderName: _readMrpString(bytes, 16, 12),
+    name: _readMrpString(bytes, 28, 24),
+    appId: _readInt32Le(bytes, 68),
+    version: _readInt32Le(bytes, 72),
+    vendor: _readMrpString(bytes, 88, 40),
+    description: _readMrpString(bytes, 128, 64),
+    screenWidth: _readUint16Le(bytes, 204),
+    screenHeight: _readUint16Le(bytes, 206),
+    validHeader: true,
+  );
 }
 
 String fileNameWithoutExtension(String fileName) {
